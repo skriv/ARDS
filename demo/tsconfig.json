@@ -11,5 +11,5 @@
     "isolatedModules": true,
     "types": ["vite/client"]
   },
-  "include": ["src", ".ards/previews", "vite.config.ts"]
+  "include": ["src", ".ards", "vite.config.ts"]
 }

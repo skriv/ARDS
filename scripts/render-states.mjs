@@ -3,9 +3,9 @@
 // Usage: node render-states.mjs [contract-id ...] [--update] [--json]
 //   --update   designer only: save the screenshots as the new baselines
 //   default    compare with the baselines and check attributes, text and accessibility
-import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { createRunner, sleep } from "./lib/browser.mjs";
 import { loadConfig, loadRole, readJson, report, requireProjectRoot, selectContracts } from "./lib/common.mjs";
 
 const args = process.argv.slice(2);
@@ -20,73 +20,7 @@ if (update && loadRole(root) !== "designer") {
   process.exit(2);
 }
 
-const previewUrl = `${config.devUrl}${config.previewPath}`;
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-
-// ---------- dev server ----------
-
-async function isOurServer() {
-  try {
-    const response = await fetch(previewUrl, { signal: AbortSignal.timeout(3000) });
-    return response.ok && (await response.text()).includes("ARDS state preview");
-  } catch {
-    return false;
-  }
-}
-
-async function isPortBusy() {
-  try {
-    await fetch(config.devUrl, { signal: AbortSignal.timeout(3000) });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-let server = null;
-async function ensureServer() {
-  if (await isOurServer()) return;
-  if (await isPortBusy()) {
-    console.error(`${config.devUrl} is answering, but it is not this project's ARDS preview. Another app is using the port; change devUrl in .ards/config.json and the dev script's port.`);
-    process.exit(2);
-  }
-  server = spawn(config.devCommand, { cwd: root, shell: true, stdio: "ignore", detached: true });
-  for (let i = 0; i < 40; i++) {
-    await sleep(500);
-    if (await isOurServer()) return;
-  }
-  stopServer();
-  console.error(`The dev server did not come up at ${previewUrl} (command: ${config.devCommand}).`);
-  process.exit(2);
-}
-function stopServer() {
-  if (!server) return;
-  try {
-    process.kill(-server.pid);
-  } catch {}
-  server = null;
-}
-
-// ---------- agent-browser ----------
-
-const session = `ards-${process.pid}`;
-function browser(commandArgs, { allowFail = false } = {}) {
-  try {
-    const out = execFileSync("agent-browser", ["--session", session, "--json", ...commandArgs], {
-      cwd: root,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 32 * 1024 * 1024,
-    });
-    const parsed = JSON.parse(out.trim().split("\n").pop());
-    if (!parsed.success && !allowFail) throw new Error(parsed.error ?? "agent-browser failed");
-    return parsed;
-  } catch (error) {
-    if (allowFail) return { success: false, error: error.message, data: null };
-    throw new Error(`agent-browser ${commandArgs.join(" ")}: ${error.stdout?.trim() || error.message}`);
-  }
-}
-const evaluate = (js) => browser(["eval", js]).data.result;
+const { previewUrl, ensureServer, browser, evaluate, close } = createRunner(root, config);
 
 // ---------- one contract ----------
 
@@ -229,8 +163,8 @@ async function renderContract(file) {
 const files = selectContracts(root, ids);
 const results = [];
 let allOk = true;
-await ensureServer();
 try {
+  await ensureServer();
   for (const file of files) {
     const { contract, checks } = await renderContract(file);
     if (checks.length === 0) continue;
@@ -238,11 +172,11 @@ try {
     results.push({ id: contract.id, checks });
   }
 } catch (error) {
-  console.error(`\nRender check stopped: ${error.message}`);
+  results.push({ id: "render", checks: [{ id: "run", status: "fail", message: error.message }] });
+  if (!asJson) console.error(`\nRender check stopped: ${error.message}`);
   allOk = false;
 } finally {
-  browser(["close"], { allowFail: true });
-  stopServer();
+  close();
 }
 
 if (asJson) console.log(JSON.stringify({ ok: allOk, mode: update ? "update" : "check", results }, null, 2));
