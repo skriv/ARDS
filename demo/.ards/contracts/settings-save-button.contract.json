@@ -1,0 +1,53 @@
+{
+  "ardsVersion": "0.1",
+  "id": "settings-save-button",
+  "title": "Settings: Save button becomes a HeroUI Button",
+  "kind": "replace",
+  "createdAt": "2026-11-25",
+  "createdBy": { "name": "Alex Krivov", "email": "skriv80@gmail.com" },
+  "baseCommit": "c8629d0",
+  "herouiVersion": "3.2.8",
+  "summary": "The hand-written <button> with an inline background colour on the Settings screen is replaced by the HeroUI Button (primary, md) in a small presentational component, SaveButton. The pending state now shows a spinner and the label \"Saving\".",
+  "target": {
+    "file": "src/components/SaveButton.tsx",
+    "export": "SaveButton",
+    "anchor": "settings-save-button",
+    "route": "#/settings",
+    "usedIn": ["src/screens/SettingsScreen.tsx"]
+  },
+  "component": {
+    "name": "Button",
+    "import": "@heroui/react",
+    "lockedProps": { "variant": "primary", "size": "md" }
+  },
+  "before": {
+    "description": "Plain <button> styled with Tailwind classes and an inline background (#2b6de0, #9db7e8 while saving); label switched to \"Saving...\".",
+    "snippet": "<button onClick={handleSave} disabled={saving} style={{ background: saving ? \"#9db7e8\" : \"#2b6de0\" }} className=\"rounded px-5 py-2 text-white\">"
+  },
+  "states": [
+    { "name": "default", "via": "props", "props": {}, "expect": { "text": "Save changes" } },
+    { "name": "hover", "via": "interaction", "interaction": "hover", "from": "default", "expect": { "attributes": { "data-hovered": "true" } } },
+    { "name": "focus-visible", "via": "interaction", "interaction": "focus-visible", "from": "default", "expect": { "attributes": { "data-focus-visible": "true" } } },
+    { "name": "pressed", "via": "interaction", "interaction": "pressed", "from": "default", "expect": { "attributes": { "data-pressed": "true" } } },
+    { "name": "pending", "via": "props", "props": { "isPending": true }, "expect": { "attributes": { "data-pending": "true" }, "text": "Saving" } },
+    { "name": "disabled", "via": "props", "props": { "isDisabled": true }, "expect": { "attributes": { "disabled": "" }, "text": "Save changes" } }
+  ],
+  "ownership": {
+    "locked": ["component", "variant", "size", "label text", "spinner in the pending state"],
+    "open": [
+      { "prop": "onPress", "kind": "handler", "description": "Call saveSettings() with the form values.", "required": true },
+      { "prop": "isPending", "kind": "binding", "description": "True while the save request is running.", "required": true },
+      { "prop": "isDisabled", "kind": "binding", "description": "True when the form is invalid or unchanged.", "required": false }
+    ]
+  },
+  "a11y": { "role": "button", "name": "Save changes", "keyboard": ["Tab", "Enter", "Space"], "focusVisible": true },
+  "responsive": {
+    "viewports": [
+      { "name": "mobile", "width": 375, "height": 812 },
+      { "name": "tablet", "width": 768, "height": 1024 },
+      { "name": "desktop", "width": 1280, "height": 800 }
+    ],
+    "notes": "The button keeps its intrinsic width at every size."
+  },
+  "invariants": ["heroui-import-only", "no-inline-style", "no-class-override", "no-hardcoded-values", "no-bem-override-outside-theme"]
+}

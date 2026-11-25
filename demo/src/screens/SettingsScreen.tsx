@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { saveSettings } from "../api/settings";
+import { SaveButton } from "../components/SaveButton";
 
 export function SettingsScreen() {
   const [businessName, setBusinessName] = useState("Bella Trattoria");
@@ -45,14 +46,7 @@ export function SettingsScreen() {
       </div>
 
       <div className="flex items-center gap-4">
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          style={{ background: saving ? "#9db7e8" : "#2b6de0" }}
-          className="rounded px-5 py-2 text-white"
-        >
-          {saving ? "Saving..." : "Save changes"}
-        </button>
+        <SaveButton />
         {message && <span className="text-sm text-gray-700">{message}</span>}
       </div>
     </section>

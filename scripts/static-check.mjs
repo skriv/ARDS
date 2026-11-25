@@ -122,12 +122,16 @@ const textOf = (element) =>
 
 // ---------- Checks ----------
 
-const HARDCODED = [
+// Raw values are looked for in every string of the component file; class-only
+// patterns are looked for in className values, so ordinary label text is left alone.
+const RAW_VALUES = [
   [/#[0-9a-fA-F]{3,8}\b/, "a hex colour"],
   [/\b(?:rgba?|hsla?|oklch|oklab)\(/, "a raw colour function"],
   [/!important/, "!important"],
-  [/(?:^|\s)!\w[\w-]*|\b[\w-]+!(?:\s|$)/, "a Tailwind important modifier"],
-  [/\b[\w-]+-\[[^\]]+\]/, "a Tailwind arbitrary value"],
+];
+const RAW_CLASSES = [
+  [/(?:^|\s)!\w[\w-]*|\b[\w:-]+!(?=\s|$)/, "a Tailwind important modifier"],
+  [/\b[\w:-]+-\[[^\]]+\]/, "a Tailwind arbitrary value"],
 ];
 
 function checkContract(file) {
@@ -226,12 +230,17 @@ function checkContract(file) {
   }
   if (invariant("no-hardcoded-values")) {
     const hits = [];
-    walk(ast.program, (node) => {
-      const text =
-        node.type === "StringLiteral" ? node.value : node.type === "TemplateElement" ? node.value.raw : node.type === "JSXText" ? null : null;
+    const scan = (node, patterns) => {
+      const text = node.type === "StringLiteral" ? node.value : node.type === "TemplateElement" ? node.value.raw : null;
       if (text === null) return;
-      for (const [pattern, label] of HARDCODED) {
+      for (const [pattern, label] of patterns) {
         if (pattern.test(text)) hits.push({ label, line: node.loc.start.line });
+      }
+    };
+    walk(ast.program, (node) => {
+      scan(node, RAW_VALUES);
+      if (node.type === "JSXAttribute" && (node.name.name === "className" || node.name.name === "class")) {
+        walk(node.value, (inner) => scan(inner, RAW_CLASSES));
       }
     });
     if (hits.length === 0) add("no-hardcoded-values", "pass", "only tokens and utilities, no raw values", { file: targetFile });

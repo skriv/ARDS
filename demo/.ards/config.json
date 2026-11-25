@@ -2,7 +2,7 @@
   "ardsVersion": "0.1",
   "packageManager": "pnpm",
   "devCommand": "pnpm dev",
-  "devUrl": "http://localhost:5173",
+  "devUrl": "http://localhost:5199",
   "previewPath": "/ards.html",
   "mainCss": "src/index.css",
   "themePaths": [
