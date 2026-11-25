@@ -1,0 +1,18 @@
+{
+  "ardsVersion": "0.1",
+  "id": "theme-accent-violet",
+  "title": "Theme: accent colour becomes violet",
+  "kind": "theme",
+  "createdAt": "2026-11-25",
+  "createdBy": { "name": "Alex Krivov", "email": "skriv80@gmail.com" },
+  "baseCommit": "9e74eb5",
+  "herouiVersion": "3.2.8",
+  "summary": "The accent token changes from HeroUI's default blue to a darker violet in both colour modes. Every primary action and focus ring picks it up; no component code changes.",
+  "theme": {
+    "files": ["src/index.css", "DESIGN.md"],
+    "changes": [
+      { "level": "token", "name": "--accent", "mode": "both", "from": "oklch(0.6204 0.195 253.83)", "to": "oklch(0.52 0.22 295)" }
+    ],
+    "affectedContracts": ["settings-save-button"]
+  }
+}

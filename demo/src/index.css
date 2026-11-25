@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
+@layer theme {
+  :root {
+    --accent: oklch(0.52 0.22 295);
+  }
+}
+
 body {
   font-family: system-ui, sans-serif;
   background: #f6f7f9;
