@@ -65,7 +65,7 @@ DESIGN.md                визуальный гайд HeroUI, обновляе�
 
 | Ветка | Что в ней |
 | --- | --- |
-| `main` | демо без HeroUI, самописные элементы |
+| `main` | демо с подключённым ARDS и HeroUI; элементы ещё самописные |
 | `design/save-button` | дизайнер: кнопка Save → HeroUI `Button`, контракт `settings-save-button` |
 | `dev/save-button-logic` | разработчик: привязка `saveSettings()`; ревью PASS |
 | `design/accent-violet` | дизайнер: смена акцентного цвета, контракт `theme-accent-violet` |
