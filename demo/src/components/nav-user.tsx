@@ -1,5 +1,17 @@
 "use client"
 
+import * as React from "react"
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import {
   Avatar,
   AvatarFallback,
@@ -24,20 +36,25 @@ import { CaretUpDownIcon, SparkleIcon, CheckCircleIcon, CreditCardIcon, BellIcon
 
 export function NavUser({
   user,
+  onLogout,
 }: {
   user: {
     name: string
     email: string
     avatar: string
   }
+  /** Called when the person confirms "Yes" in the log-out dialog. Wired by the developer. */
+  onLogout?: () => void
 }) {
   const { isMobile } = useSidebar()
+  const [logoutOpen, setLogoutOpen] = React.useState(false)
+  const userButtonRef = React.useRef<HTMLButtonElement>(null)
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+          <DropdownMenuTrigger asChild ref={userButtonRef}>
             <SidebarMenuButton
               size="lg"
               className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
@@ -58,6 +75,10 @@ export function NavUser({
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}
+            onCloseAutoFocus={(event) => {
+              // Leave focus to the log-out dialog instead of returning it to the user button.
+              if (logoutOpen) event.preventDefault()
+            }}
           >
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
@@ -98,13 +119,38 @@ export function NavUser({
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => setLogoutOpen(true)}
+            >
               <SignOutIcon
               />
               Log out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <AlertDialog open={logoutOpen} onOpenChange={setLogoutOpen}>
+          <AlertDialogContent
+            onCloseAutoFocus={(event) => {
+              // Return focus to the user button the menu was opened from.
+              event.preventDefault()
+              userButtonRef.current?.focus()
+            }}
+          >
+            <AlertDialogHeader>
+              <AlertDialogTitle>Alert</AlertDialogTitle>
+              <AlertDialogDescription>
+                Do you really want to log out?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={onLogout}>
+                Yes
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </SidebarMenuItem>
     </SidebarMenu>
   )
