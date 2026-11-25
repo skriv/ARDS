@@ -21,7 +21,7 @@ A user submits an email address and a message. In v2, a successful submission ke
 | F09 | Tab from Message to the optional five-star rating. Pick a score with the arrow keys, then Tab again. | Initially no rating is selected. Tab enters at the first star or the selected score. Arrows move focus and select immediately, stopping at the ends. Tab continues to Send. Picking a score never submits. |
 | F10 | Submit feedback with or without a rating. | A selected score is locked while pending, retained on error, saved with accepted feedback and cleared after success. An unrated submission is valid. |
 | F11 | Open Users or submit with no user selected. Choose a user and submit again. | Users starts unselected and offers Alice, Ben and Sofia. Missing selection blocks submission and shows a field error. The selected name is locked while pending, saved with feedback, and retained for retry or follow-up. |
-| F12 | Open the form or its state preview and change the system color scheme. | Both screens use the HeroUI theme with Medeo Sans and follow the system light or dark preference. Keyboard focus stays visible. |
+| F12 | Open the form or its state preview and change the system color scheme. | Both screens use the shadcn/ui theme with Medeo Sans and follow the system light or dark preference. Keyboard focus stays visible. |
 | F13 | Click Send later or activate it with the keyboard. | Below the rating, the Feedback actions group contains the primary Send button with a paper-plane icon and the secondary Send later button with a clock icon. Activating Send later preserves the entered values and leaves the form idle. It does not validate, submit, save or schedule feedback. Both buttons are disabled during submission. |
 
 ## Verification

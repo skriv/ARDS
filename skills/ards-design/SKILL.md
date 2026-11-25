@@ -1,6 +1,6 @@
 ---
 name: ards-design
-description: Designer / PM workflow of ARDS — make any UI change in the project with HeroUI v3 components, from one element to a whole screen (replace or restyle an element, build a widget or a new component, update an existing component such as filters, add menu items, build a new screen, change the theme), with static sample data instead of business logic, and write the one contract of the pull request — the whole flow as scenarios — that the developer's work is later reviewed against. Use for requests like "replace this button with a HeroUI component", "замени кнопку на компонент из HeroUI", "собери виджет статистики", "обнови фильтры", "добавь пункт меню", "сделай новый экран", "поменяй акцентный цвет", "/ards-design".
+description: Designer / PM workflow of ARDS — make any UI change in the project with shadcn/ui components, from one element to a whole screen (replace or restyle an element, build a widget or a new component, update an existing component such as filters, add menu items, build a new screen, change the theme), with static sample data instead of business logic, and write the one contract of the pull request — the whole flow as scenarios — that the developer's work is later reviewed against. Use for requests like "replace this button with a shadcn component", "build a call statistics widget", "update the filters", "add a menu item", "make a new screen", "change the accent colour", "/ards-design".
 ---
 
 # Design a change and write its contract
@@ -13,14 +13,18 @@ Read [references/contract.md](references/contract.md) before writing the contrac
 
 ## Rules of the role
 
-- **Design system only — always.** Every UI element comes from HeroUI; the exact rule is in the ARDS block of the project's `CLAUDE.md` and is enforced by the `design-system-only` check in `static-check.mjs`. It is not limited to the element the user asked about: **when you touch a screen, convert the whole screen**, including its headings, text and surrounding controls, and everything the screen renders. Never hand back a screen that mixes HeroUI with hand-written elements. The check must pass before you show the result. When a converted file was listed under `legacy` in `.ards/config.json`, remove it from the list.
-- If HeroUI has no component for something, compose it from HeroUI components; if that is impossible, stop and tell the user rather than hand-rolling it.
+- **Design system only — always.** Every control, field, overlay and piece of navigation comes from the shadcn/ui components in `src/components/ui/`; the exact rule is in the ARDS block of the project's `CLAUDE.md` and is enforced by the `design-system-only` check in `static-check.mjs`. It is not limited to the element the user asked about: **when you touch a screen, convert the whole screen**, including its headings, text and surrounding controls, and everything the screen renders. Never hand back a screen that mixes shadcn/ui with hand-written controls. Headings and text are plain `h1`–`h6` / `p` with semantic token classes (`text-2xl font-semibold`, `text-sm text-muted-foreground`). The check must pass before you show the result. When a converted file was listed under `legacy` in `.ards/config.json`, remove it from the list.
+- If no shadcn component fits, search the registry first (`shadcn search @shadcn -q "<what>"`, blocks included), then compose it from shadcn components; if that is impossible, stop and tell the user rather than hand-rolling it. A third-party registry (`@v0`, `@acme`…) needs the user's yes: its code comes into the project.
 
-- **Build the interface, not the logic.** Markup, HeroUI components, layout, text, local UI state (an open dialog, a selected tab, a filled field) and navigation entries are yours. Business logic is the developer's: no API calls, stores, data fetching, persistence, permissions or route guards. Existing handlers stay in the screen file; everything the developer must wire goes into the contract's `## Integration`.
+- **Build the interface, not the logic.** Markup, shadcn/ui components, layout, text, local UI state (an open dialog, a selected tab, a filled field) and navigation entries are yours. Business logic is the developer's: no API calls, stores, data fetching, persistence, permissions or route guards. Existing handlers stay in the screen file; everything the developer must wire goes into the contract's `## Integration`.
 - **Static data stands in for the backend.** Whatever a real screen would load (a list of agents, call statistics, filter options, the current user) is shown with realistic sample data in a file next to the screen or component, `<Name>.sample.ts`, and passed in through props — never fetched. Each sample file is listed in the contract's `## Integration` with the real data that replaces it. Cover the cases the designer cares about with sample variants too: empty, one item, many, a long name.
 - **Navigation is presentation.** Adding a screen, a tab or a menu item is allowed the same way the existing ones are declared (the same router file, nav config or tab list). Anything beyond that — guards, redirects, permissions, data loaders — is the developer's, listed in `## Integration`.
-- **Work from the local HeroUI kit** in `.ards/heroui/`, which matches the installed version. Before the first change in a session run `node <ARDS>/scripts/heroui-kit.mjs status`; if it is missing or stale, run `heroui-kit.mjs sync` (no `--latest`: upgrading HeroUI is a separate decision, see below). Read `.ards/heroui/docs/llms.txt`, then the component page; use `.ards/heroui/components.json` to find a component's docs, source, style file and BEM classes; read tokens from `.ards/heroui/tokens.json`. The `heroui-react` and `heroui-theming` skills in `.claude/skills/` are HeroUI's own guidance; prefer the local kit over anything they would fetch from the network. Never rely on HeroUI v2 knowledge.
-- Follow `DESIGN.md`. Use semantic tokens and HeroUI props.
+- **Work with shadcn/ui the agent-ready way.** Components are source code in the project, added by the CLI. Run every command with the project's runner (`pnpm dlx shadcn@latest …`, `npx shadcn@latest …`).
+  - Before the first change in a session: `node <ARDS>/scripts/shadcn-kit.mjs status` (setup is complete) and `shadcn info --json` (base Radix, icon library, installed components, paths).
+  - Choose from the docs, never from memory: `shadcn docs <component>`, `shadcn search @shadcn -q "<what>"`, `shadcn view <item>`, or the tools of the `shadcn` MCP server. Follow the `shadcn` skill in `.claude/skills/shadcn/` (its rules files): `FieldGroup` + `Field` for forms, `ToggleGroup` for option sets, full `Card` composition, titled dialogs, `asChild` for custom triggers (the base is Radix), built-in variants before classes, `className` for layout only, `Spinner` + `disabled` for pending buttons.
+  - A component that is not installed yet: `shadcn add <name>` — never write or copy a file into `src/components/ui/` by hand. Include each new ui file in the contract's `## Scope`.
+  - Changing an installed component (a new variant, say) is a design change: edit it in `src/components/ui/`, list the file in `## Scope`. Never `shadcn add --overwrite` an existing component without showing `shadcn add <name> --diff` and getting a yes: it replaces local edits.
+- Follow `DESIGN.md`. Use semantic tokens (`bg-primary`, `text-muted-foreground`, `border-border`) and component variants.
 - **One contract per pull request, whatever its size.** One button or a whole screen, the contract describes the full flow the change creates, including its effect on components it did not create (a new drawer that changes an existing filter and list).
 
 ## What a designer can ask for
@@ -29,12 +33,12 @@ Any UI change. Size the work to the request; the steps are the same for all of t
 
 | Request | What you build | What the contract's scenarios cover |
 | --- | --- | --- |
-| Replace or restyle one element ("make Save a HeroUI button") | The element in place, on HeroUI, keeping its wiring | The flow around it: using it, what it triggers, success and failure |
+| Replace or restyle one element ("make Save a shadcn button") | The element in place, on shadcn/ui, keeping its wiring | The flow around it: using it, what it triggers, success and failure |
 | Update an existing component ("update the filters", "add a status filter") | The changed component with its new states and handlers | Every way through the component and how the list, counts or other parts of the screen react |
-| Build a widget ("a call statistics card", "a recent calls list") | A presentational component in `src/components/` composed only of HeroUI, fed by sample data through props | The widget with each data case (empty, one, many), its actions and their effect on the screen |
-| Build a new component the design system lacks ("a time-slot picker") | A reusable component composed of HeroUI parts; if HeroUI cannot express it, stop and say so | Its behaviour where it is used: keyboard, selection, limits, what it changes |
+| Build a widget ("a call statistics card", "a recent calls list") | A presentational component in `src/components/` composed only of shadcn/ui, fed by sample data through props | The widget with each data case (empty, one, many), its actions and their effect on the screen |
+| Build a new component the design system lacks ("a time-slot picker") | First `shadcn search` for one; otherwise a reusable component in `src/components/` composed of shadcn parts; if they cannot express it, stop and say so | Its behaviour where it is used: keyboard, selection, limits, what it changes |
 | Add menu items or tabs | The entries, declared like the existing ones, and the destination | Reaching the destination by pointer and keyboard, what is selected, going back |
-| Build a new screen ("an Analytics screen") | The screen file, its navigation entry, its widgets and sample data, all on HeroUI | The screen from first open through every action, across its widgets |
+| Build a new screen ("an Analytics screen") | The screen file, its navigation entry, its widgets and sample data, all on shadcn/ui | The screen from first open through every action, across its widgets |
 | Change the theme | See "Theme changes" below | Every screen still reads and works in the new theme |
 
 One request may combine several rows ("add a Filters button that opens a drawer, and the drawer's choices change the agents list"). It is still one change: one branch, one pull request, one contract that walks the button → drawer → filter → list cycle.
@@ -65,25 +69,26 @@ One request may combine several rows ("add a Filters button that opens a drawer,
 
 The theme is every file matched by `themePaths` in `.ards/config.json`.
 
-**The default is the standard HeroUI theme** (`"theme": "heroui-default"` in `.ards/config.json`): no token overrides, no restyled component classes. Every new project and every new screen or component starts on it. Leave it unless the user explicitly asks for a different theme or a specific token change — a request like "make it look nicer" or "match our brand" is not explicit enough; ask what should change. Even a single token change is a custom theme: it goes in a theme folder and is connected with `theme.mjs`, so the standard theme itself is never edited.
+**The default is the standard shadcn theme** (`"theme": "shadcn-default"` in `.ards/config.json`): the tokens `shadcn init` wrote into the main CSS (`:root` for light, `.dark` for dark, OKLCH values), recorded in `.ards/theme.base.json`. Every new project and every new screen or component starts on it. Leave it unless the user explicitly asks for a different theme or a specific token change — a request like "make it look nicer" or "match our brand" is not explicit enough; ask what should change. Even a single token change is a custom theme: it goes in a theme folder and is connected with `theme.mjs`, so the standard tokens in the main CSS are never edited (the `theme` check fails if they are).
 
-1. **A custom theme is a separate thing, connected separately.** It lives in its own folder, `src/themes/<name>/` (`index.css`, `variables.css`, `components/`, as in `.ards/heroui/docs/guides/theming-for-agents.md`), never as overrides in the main CSS.
-   - The user brings a ready theme folder: `node <ARDS>/scripts/theme.mjs connect <name> --from <folder>`.
-   - The user asks for a new look: create `src/themes/<name>/` first — start from `.ards/heroui/themes/default/variables.css` for the token names, define light (`[data-theme="<name>-light"]`) and dark (`[data-theme="<name>-dark"]`), keep focus rings and reduced-motion behaviour, restyle a component only in `components/<component>.css` using the BEM classes from `components.json` — then `node <ARDS>/scripts/theme.mjs connect <name>`.
-   - Back to the standard theme: `node <ARDS>/scripts/theme.mjs disconnect`.
-   - `node <ARDS>/scripts/theme.mjs status` shows the active theme. The script adds or removes the one import line, sets `data-theme` on `<html>`, and records the theme in `.ards/config.json`.
-2. Update `DESIGN.md` so it matches the CSS. The CSS is the source of truth.
-3. Write the pull request's contract: what changed in the theme (each token or component style, old and new value) in the first paragraph and `## Integration`, the theme files in `## Scope`, and scenarios that open every screen and check it still reads and works (text, focus, states, light and dark).
+1. **A custom theme is a separate thing, connected separately.** It lives in its own folder, `src/themes/<name>/index.css`, never as edits of the main CSS.
+   - The file overrides the shadcn tokens (`--primary`, `--primary-foreground`, `--ring`, `--radius`, `--chart-1`…, `--sidebar-*`; names in `.ards/theme.base.json`) under `html:root` for light and `html.dark` for dark. Those selectors beat the standard `:root` / `.dark`. Change a token and its `-foreground` pair together and keep the contrast; keep focus rings visible.
+   - A new token (say `--warning`) is defined in both selectors and mapped with `@theme inline { --color-warning: var(--warning); }` in the same file.
+   - The user brings a preset from https://ui.shadcn.com/create: `shadcn preset decode <code> --json` names its parts (theme, base colour, radius, font); open `shadcn preset url <code>` and ask the user for the theme CSS it shows, then move its `:root` / `.dark` values into the theme folder under `html:root` / `html.dark`. Do not run `shadcn apply`: it rewrites the main CSS.
+   - Connect: `node <ARDS>/scripts/theme.mjs connect <name>` (or `--from <folder>` for a ready theme folder). Back to the standard theme: `theme.mjs disconnect`. `theme.mjs status` shows the active theme.
+   - Component variants are not theme: they live in the component in `src/components/ui/`.
+2. Update `DESIGN.md` so it matches the CSS (the token table: old and new values). The CSS is the source of truth.
+3. Write the pull request's contract: what changed in the theme (each token, old and new value, light and dark) in the first paragraph and `## Integration`, the theme files in `## Scope`, and scenarios that open every screen and check it still reads and works (text, focus, states, light and dark).
 4. Run `node <ARDS>/scripts/review.mjs`, walk the scenarios, and show the result.
 5. Validate, then commit on the user's word.
 
-## Upgrading HeroUI
+## Updating shadcn components
 
-Use `/ards-update`: it checks for a new release, updates the packages and the whole local kit in one step, reports which components and contracts are touched, and walks their scenarios again. Do not run `heroui-kit.mjs sync --latest` by hand in the middle of design work.
+Use `/ards-update`: it compares the project's components with the registry, shows each difference, overwrites only the components the user approves, and walks the affected contracts again. Do not run `shadcn add --overwrite` by hand in the middle of design work.
 
 ## When something does not fit
 
 - The request needs logic (a new API call, new data, saving, permissions): build the interface with sample data, describe the missing logic in the contract's `## Integration`, and say so.
 - The request is a product decision, not a design one (who may see a screen, what a filter really queries): build what can be seen, and list the open question for the developer and the PM in the pull request.
-- HeroUI has no fitting component: say so and propose the closest composition; do not hand-roll a look-alike.
+- No shadcn component or registry item fits: say so and propose the closest composition; do not hand-roll a look-alike.
 - The stack blocks it (React < 19, Tailwind < 4): stop and explain.

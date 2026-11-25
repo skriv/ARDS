@@ -1,7 +1,6 @@
 node_modules/
 dist/
 .DS_Store
-.heroui-docs/
 .ards/local.json
 .ards/reports/
 .ards/tmp/

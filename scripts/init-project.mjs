@@ -8,6 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { git, installedVersion, walkFiles } from "./lib/common.mjs";
 import { legacyFiles } from "./lib/ds-only.mjs";
+import { DEFAULT_THEME, readComponentsJson, tsPaths } from "./lib/shadcn.mjs";
 
 const args = process.argv.slice(2);
 const write = args.includes("--write");
@@ -37,7 +38,6 @@ const has = (command) => {
 
 const react = installed("react");
 const tailwind = installed("tailwindcss");
-const heroui = installed("@heroui/react");
 const bundler = deps.next ? "next" : deps.vite ? "vite" : "unknown";
 const packageManager = existsSync(join(root, "pnpm-lock.yaml"))
   ? "pnpm"
@@ -48,7 +48,12 @@ const packageManager = existsSync(join(root, "pnpm-lock.yaml"))
       : "npm";
 const cssFiles = walkFiles(root, (rel) => rel.endsWith(".css"));
 const mainCss = cssFiles.find((rel) => /@import\s+["']tailwindcss["']/.test(readFileSync(join(root, rel), "utf8"))) ?? null;
-const herouiCss = mainCss ? /@import\s+["']@heroui\/styles["']/.test(readFileSync(join(root, mainCss), "utf8")) : false;
+const shadcnCss = mainCss ? /@import\s+["']shadcn\/tailwind\.css["']/.test(readFileSync(join(root, mainCss), "utf8")) : false;
+const components = readComponentsJson(root);
+// shadcn/ui needs the @/* import alias in tsconfig (paths) and in the bundler config.
+const tsAlias = Boolean(tsPaths(root)["@/*"]);
+const viteConfig = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"].map((name) => join(root, name)).find(existsSync);
+const bundlerAlias = bundler === "vite" ? Boolean(viteConfig && /["']@["']\s*:/.test(readFileSync(viteConfig, "utf8"))) : true;
 
 const diagnosis = {
   root,
@@ -57,9 +62,10 @@ const diagnosis = {
   node: process.versions.node,
   react,
   tailwind,
-  heroui,
+  shadcn: components ? { style: components.style ?? null, iconLibrary: components.iconLibrary ?? null } : null,
   mainCss,
-  herouiCssImported: herouiCss,
+  shadcnCssImported: shadcnCss,
+  alias: { tsconfig: tsAlias, bundler: bundlerAlias },
   agentBrowser: has("agent-browser"),
   ffmpeg: has("ffmpeg"),
   alreadyConnected: existsSync(join(root, ".ards", "config.json")),
@@ -68,14 +74,15 @@ const diagnosis = {
 };
 
 if (major(react) === null) diagnosis.blockers.push("React is not installed (run the project's install first).");
-else if (major(react) < 19) diagnosis.blockers.push(`React ${react} found; HeroUI v3 needs React 19 or newer.`);
-if (major(tailwind) === null) diagnosis.blockers.push("Tailwind CSS is not installed; HeroUI v3 needs Tailwind CSS v4.");
-else if (major(tailwind) < 4) diagnosis.blockers.push(`Tailwind CSS ${tailwind} found; HeroUI v3 needs v4.`);
+else if (major(react) < 19) diagnosis.blockers.push(`React ${react} found; ARDS works with React 19 or newer.`);
+if (major(tailwind) === null) diagnosis.blockers.push("Tailwind CSS is not installed; ARDS and shadcn/ui need Tailwind CSS v4.");
+else if (major(tailwind) < 4) diagnosis.blockers.push(`Tailwind CSS ${tailwind} found; ARDS works with Tailwind CSS v4.`);
 if (major(process.versions.node) < 22) diagnosis.blockers.push(`Node ${process.versions.node} found; the ARDS scripts need Node 22 or newer.`);
 if (!mainCss) diagnosis.blockers.push('No CSS file with @import "tailwindcss" was found.');
 
-if (!heroui) diagnosis.todo.push("Download HeroUI in full: node <ARDS>/scripts/heroui-kit.mjs sync --latest (after --write)");
-if (mainCss && !herouiCss) diagnosis.todo.push(`Add @import "@heroui/styles"; right after @import "tailwindcss"; in ${mainCss}`);
+if (!tsAlias) diagnosis.todo.push('Add the import alias to tsconfig.json (and tsconfig.app.json if present): "paths": { "@/*": ["./src/*"] }');
+if (!bundlerAlias) diagnosis.todo.push('Add resolve.alias { "@": path.resolve(__dirname, "./src") } to the Vite config (and @types/node)');
+if (!components || !shadcnCss) diagnosis.todo.push("Set up shadcn/ui, its skill and MCP server: node <ARDS>/scripts/shadcn-kit.mjs setup (after --write)");
 if (!diagnosis.agentBrowser) diagnosis.todo.push("Install the browser tool: npm install -g agent-browser && agent-browser install");
 if (!diagnosis.ffmpeg) diagnosis.todo.push("Install ffmpeg (only needed for /ards-record).");
 
@@ -92,12 +99,12 @@ if (write && diagnosis.blockers.length === 0) {
       devCommand: `${packageManager}${packageManager === "npm" ? " run" : ""} dev`,
       devUrl: "http://localhost:5173",
       mainCss,
-      // "heroui-default" = the standard HeroUI theme with no overrides. It changes only on an explicit request.
-      theme: "heroui-default",
+      // The standard theme: the tokens shadcn init writes, never edited in place. It changes only on an explicit request.
+      theme: DEFAULT_THEME,
       baseBranch: git(root, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])?.replace(/^origin\//, "") ?? "main",
       themePaths: [mainCss, "src/themes/**", "DESIGN.md", "index.html"],
       designers: role === "designer" && email ? [email] : [],
-      // Design system only: every element comes from HeroUI. Files listed in "legacy"
+      // Design system only: every control comes from the shadcn/ui components. Files listed in "legacy"
       // are not migrated yet and only warn; /ards-design removes a file once it is converted.
       sourceGlobs: ["src/**/*.tsx", "src/**/*.jsx"],
       allowedImports: [],
@@ -110,7 +117,7 @@ if (write && diagnosis.blockers.length === 0) {
 
   const ignore = join(root, ".gitignore");
   const current = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
-  const lines = [".ards/local.json", ".ards/reports/", ".ards/tmp/", ".ards/heroui/"].filter((line) => !current.split("\n").includes(line));
+  const lines = [".ards/local.json", ".ards/reports/", ".ards/tmp/"].filter((line) => !current.split("\n").includes(line));
   if (lines.length) appendFileSync(ignore, `${current.endsWith("\n") || current === "" ? "" : "\n"}# ARDS local files\n${lines.join("\n")}\n`);
 
   diagnosis.written = true;
@@ -120,7 +127,8 @@ if (asJson) console.log(JSON.stringify(diagnosis, null, 2));
 else {
   console.log(`Project: ${root}`);
   console.log(`  bundler ${bundler}, ${packageManager}, Node ${diagnosis.node}`);
-  console.log(`  React ${react ?? "not installed"}, Tailwind CSS ${tailwind ?? "not installed"}, HeroUI ${heroui ?? "not installed"}`);
+  console.log(`  React ${react ?? "not installed"}, Tailwind CSS ${tailwind ?? "not installed"}, shadcn/ui ${components ? `${components.style} (components.json)` : "not set up"}`);
+  console.log(`  @/* alias: tsconfig ${tsAlias ? "yes" : "no"}, bundler ${bundlerAlias ? "yes" : "no"}`);
   console.log(`  main CSS: ${mainCss ?? "not found"}; agent-browser: ${diagnosis.agentBrowser ? "yes" : "no"}; ffmpeg: ${diagnosis.ffmpeg ? "yes" : "no"}`);
   if (diagnosis.blockers.length) console.log(`\nCannot connect yet:\n${diagnosis.blockers.map((line) => `  - ${line}`).join("\n")}`);
   if (diagnosis.todo.length) console.log(`\nStill to do:\n${diagnosis.todo.map((line) => `  - ${line}`).join("\n")}`);

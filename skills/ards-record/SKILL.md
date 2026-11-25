@@ -1,6 +1,6 @@
 ---
 name: ards-record
-description: Record a short video of an ARDS design change — the whole flow of the pull request's contract, scenario by scenario, on the running app — which goes into the pull request with the code and the contract. Use for "/ards-record", "запиши как это работает", "record the change", "сними видео изменений".
+description: Record a short video of an ARDS design change — the whole flow of the pull request's contract, scenario by scenario, on the running app — which goes into the pull request with the code and the contract. Use for "/ards-record", "record the change", "record how it works", "make a video of the changes".
 ---
 
 # Record a change

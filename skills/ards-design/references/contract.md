@@ -43,7 +43,7 @@ success (that the record was saved, that the URL changed).>
 
 - **One per pull request.** The id is kebab-case and names the flow (`agents-filters`, `settings-save`). If the pull request extends a flow that already has a contract, update that contract to the next version instead of starting a second one, so the review still walks the whole flow, old scenarios included.
 - **Title.** `# <name> contract · v<N>`. Start at `v1`. The first paragraph says what this version changed, with scenario IDs in parentheses.
-- **Scope.** One bullet per source file the flow runs through, as `` `path` ``: screens, components, sample files. Every path must exist. It tells the reviewer where to look and tells `/ards-update` which contracts a HeroUI release touches.
+- **Scope.** One bullet per source file the flow runs through, as `` `path` ``: screens, components, sample files. Every path must exist. It tells the reviewer where to look and tells `/ards-update` which contracts an update of a shadcn component touches. List a file from `src/components/ui/` too when the change adds or edits that component.
 - **Integration.** Name every call (`send({ email, user, message }): Promise<void>`), what is trimmed or optional, when it resolves, every way it fails, and the error the user sees. A retry is a new attempt. List each sample file and what replaces it.
 - **Scenarios follow the flow, in order.** One row per observable step: the first open, every path through the flow (the button → the drawer opens → a choice → the filter and the list change), validation, keyboard use, pending, success, every failure, retry, and the effect on the other components the change touches. The ID is a short prefix and two digits (`F01`, `S12`), unique in the file; keep IDs stable across versions and never reuse a removed one.
 - **Observations are things one can see or hear:** exact visible text in quotes, what opens or closes, which items a list shows, focus, what is disabled or read-only, how many requests were sent, what an assistive technology announces. Not implementation details.
@@ -55,4 +55,4 @@ Contracts are changed only by people listed in `designers` in `.ards/config.json
 
 ## Example
 
-`feedback-flow.md` at the root of the ARDS repository is a complete example: a feedback form with validation, pending, success, failure, retry, a rating, a user picker and a secondary button, in thirteen scenarios. The demo's `.ards/contracts/settings-save.md` is a smaller one.
+`feedback-flow.md` at the root of the ARDS repository is a complete example: a feedback form with validation, pending, success, failure, retry, a rating, a user picker and a secondary button, in thirteen scenarios.

@@ -1,6 +1,6 @@
 ---
 name: ards-code-review
-description: ARDS Code Review for developers — after business logic has been wired to a design pull request, walk every scenario of the pull request's contract on the wired screen, end to end, and run the project-wide checks (HeroUI only, theme, no sample data left, contracts changed only by designers). Use for "/ards-code-review", "ARDS code review", "проверь по контракту", "можно ли мержить дизайн-PR".
+description: ARDS Code Review for developers — after business logic has been wired to a design pull request, walk every scenario of the pull request's contract on the wired screen, end to end, and run the project-wide checks (shadcn/ui only, theme, no sample data left, contracts changed only by designers). Use for "/ards-code-review", "ARDS code review", "check it against the contract", "can this design PR be merged".
 ---
 
 # ARDS Code Review
@@ -13,7 +13,7 @@ The designer's pull request carries one contract, `.ards/contracts/<id>.md`: the
 
 1. **Run the script checks:** `node <ARDS>/scripts/review.mjs`. By default it takes the contracts this branch adds or changes (compared with `baseBranch` in `.ards/config.json`); pass ids to choose, or `--all` for every contract. It writes `.ards/reports/review.md` with:
    - Contract: the layout of each contract (title and version, Scope, Integration, scenario table, unique IDs, files in Scope exist).
-   - Project checks: every source file uses only HeroUI (no hand-written controls, headings or text tags, no handlers on plain tags, no raw colours or inline styles, no other UI library); no CSS outside the theme restyles a HeroUI component; the theme is connected as configured; no source file still imports a `<Name>.sample.ts`; contracts were changed only by designers.
+   - Project checks: every source file uses only the shadcn/ui components in `src/components/ui/` (no hand-written controls, no handlers on plain tags, no raw colours or inline styles, no other UI library); no CSS outside the theme restyles a component, and an edited shadcn component is listed in a contract's Scope (WARN otherwise); the standard theme tokens in the main CSS are unchanged; the theme is connected as configured; no source file still imports a `<Name>.sample.ts`; contracts were changed only by designers.
    - Scenarios — TO CHECK: every scenario of the contract, in order.
 2. **Walk the scenarios, in order, as one flow.** Open the wired app at `<devUrl>` with `agent-browser` (`open`, `snapshot -i` for refs, `click`, `fill`, `press`, `get text`, `eval` for focus, attributes and request counts), not a preview. Follow the cycle the contract describes across components: the button opens the drawer, the choice in the drawer changes the filter, the list changes. Control slow and failed responses the way the Verification section says — at the HTTP boundary when there is one (`agent-browser network route`), otherwise by making the adapter reject for one run and restoring it — and check after a success that the data was really saved when the contract asks for it. In `.ards/reports/review.md`, replace each TO CHECK with PASS, FAIL or SKIPPED and write in "Seen" what you observed. Never mark PASS what you could not run: SKIPPED, and why.
 3. **Explain each FAIL** in one sentence: what the contract says, what the screen does, and where in the code (`file:line`) it comes from.

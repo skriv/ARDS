@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Project-wide checks without running the app. The behaviour itself is checked by walking
 // the contract's scenarios in the browser (/ards-code-review).
-//   Design system only   every UI element in the source comes from HeroUI
-//   HeroUI not restyled  no CSS outside the theme files restyles a HeroUI component class
-//   Theme                the configured theme is connected, with no overrides in the main CSS
+//   Design system only   every control in the source comes from the project's shadcn/ui components
+//   shadcn not restyled  no CSS outside the theme restyles a component; edited components are in a contract
+//   Theme                the standard tokens are unchanged; a custom theme is connected as configured
 //   Sample data          after wiring, no source file still imports <Name>.sample.ts
 //   Contracts            contracts are changed only by designers
 // Usage: node static-check.mjs [--phase design|review] [--json]
@@ -13,7 +13,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { importsOf, parseSource } from "./lib/ast.mjs";
 import { checkDesignSystemOnly } from "./lib/ds-only.mjs";
-import { git, listContracts, loadConfig, loadRole, matchesAny, readJson, report, requireProjectRoot, walkFiles } from "./lib/common.mjs";
+import { git, listContracts, loadConfig, loadRole, matchesAny, parseContract, readJson, report, requireProjectRoot, walkFiles } from "./lib/common.mjs";
+import { DEFAULT_THEME, THEME_BASE_FILE, diffTokens, tokensOf, uiLocation } from "./lib/shadcn.mjs";
 
 const args = process.argv.slice(2);
 const asJson = args.includes("--json");
@@ -25,20 +26,31 @@ const config = loadConfig(root);
 const role = loadRole(root);
 const sourceGlobs = config.sourceGlobs ?? ["src/**/*.tsx", "src/**/*.jsx"];
 
-// ---------- HeroUI component classes are restyled only inside the theme ----------
+// ---------- shadcn components are restyled only in the theme or in their own source ----------
 
-function checkHerouiNotRestyled() {
-  const index = join(root, ".ards", "heroui", "components.json");
-  if (!existsSync(index)) return [{ id: "heroui-not-restyled", status: "warn", message: "no .ards/heroui/components.json; run heroui-kit.mjs sync to enable this check" }];
-  const blocks = new Set(readJson(index).components.flatMap((component) => (component.classes ?? []).map((name) => name.split(/--|__/)[0])));
-  const pattern = new RegExp(`\\.(${[...blocks].map((block) => block.replace(/[-]/g, "\\-")).join("|")})(?:--|__|[\\s{:.,>\\[)]|$)`, "m");
+function checkUiNotRestyled() {
+  const ui = uiLocation(root);
   const checks = [];
-  for (const rel of walkFiles(root, (file) => file.endsWith(".css") && !matchesAny(file, config.themePaths ?? []))) {
+  // CSS that targets a component by its data-slot outside the theme files restyles it behind
+  // the design system's back. Component variants belong in the component (src/components/ui/),
+  // colours in the theme.
+  for (const rel of walkFiles(root, (file) => file.endsWith(".css") && !matchesAny(file, config.themePaths ?? []) && !file.startsWith(`${ui.dir}/`))) {
     const css = readFileSync(join(root, rel), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const match = css.match(pattern);
-    if (match) checks.push({ id: "heroui-not-restyled", status: "fail", message: `.${match[1]} is restyled outside the theme files; restyle components only in a theme folder (src/themes/<name>/components/)`, file: rel });
+    const match = css.match(/\[data-slot=["']?([\w-]+)/);
+    if (match) checks.push({ id: "ui-not-restyled", status: "fail", message: `[data-slot=${match[1]}] is restyled outside the theme files; change colours in the theme and variants in ${ui.dir}/`, file: rel });
   }
-  if (checks.length === 0) checks.push({ id: "heroui-not-restyled", status: "pass", message: "no HeroUI component class is restyled outside the theme files" });
+  // Editing a shadcn component is allowed, but it is a design change: it belongs in a contract's Scope.
+  const base = git(root, ["merge-base", "HEAD", config.baseBranch ?? "main"]);
+  // Only edits of components that already existed: a component new on this branch came from `shadcn add`.
+  const changed = (base ? (git(root, ["diff", "--name-status", "--relative", base, "--", ui.dir]) ?? "").split("\n") : [])
+    .map((line) => line.split("\t"))
+    .filter(([status]) => status === "M")
+    .map(([, rel]) => rel);
+  const inScope = new Set(listContracts(root).flatMap((file) => parseContract(file).scope));
+  for (const rel of [...new Set(changed)].sort()) {
+    if (!inScope.has(rel)) checks.push({ id: "ui-not-restyled", status: "warn", message: "a shadcn component changed on this branch but no contract lists it in ## Scope", file: rel });
+  }
+  if (checks.length === 0) checks.push({ id: "ui-not-restyled", status: "pass", message: "no shadcn component is restyled outside the theme files" });
   return checks;
 }
 
@@ -46,26 +58,28 @@ function checkHerouiNotRestyled() {
 
 function checkTheme() {
   const checks = [];
-  // The standard HeroUI theme is the default. A custom theme is a separate folder,
-  // connected by one import; the main CSS itself never carries overrides.
-  const themeName = config.theme ?? "heroui-default";
+  const add = (ok, message, file) => checks.push({ id: "theme-active", status: ok ? "pass" : "fail", message, ...(ok || !file ? {} : { file }) });
+  // The standard theme is the tokens shadcn init wrote into the main CSS, recorded in
+  // .ards/theme.base.json. They never change in place: a custom theme is a separate folder,
+  // src/themes/<name>/, connected by one import.
+  const themeName = config.theme ?? DEFAULT_THEME;
   const mainCssText = config.mainCss && existsSync(join(root, config.mainCss)) ? readFileSync(join(root, config.mainCss), "utf8") : "";
   const imported = [...mainCssText.matchAll(/@import\s+["'][^"']*themes\/([^"'/]+)\/index\.css["']/g)].map((match) => match[1]);
-  const inline = /@layer\s+(theme|components)\b|\[data-theme=|--[\w-]+\s*:/.test(mainCssText);
-  const themeCheck = (ok, message) => checks.push({ id: "theme-active", status: ok ? "pass" : "fail", message, ...(ok ? {} : { file: config.mainCss }) });
-  if (inline) themeCheck(false, "the main CSS overrides tokens or component styles; overrides belong in a theme folder (src/themes/<name>/)");
-  if (themeName === "heroui-default") {
-    if (imported.length) themeCheck(false, `config says theme "heroui-default", but the main CSS imports the theme "${imported.join('", "')}"`);
-    else if (!inline) themeCheck(true, "standard HeroUI theme, no overrides");
+  if (!existsSync(join(root, THEME_BASE_FILE))) {
+    checks.push({ id: "theme-active", status: "warn", message: `no ${THEME_BASE_FILE}; run shadcn-kit.mjs setup to record the standard theme` });
   } else {
-    const folderOk = existsSync(join(root, "src", "themes", themeName, "index.css"));
-    const html = existsSync(join(root, "index.html")) ? readFileSync(join(root, "index.html"), "utf8") : null;
-    const htmlOk = html === null || !config.themeAttribute || html.includes(`data-theme="${config.themeAttribute}"`);
-    if (!folderOk) themeCheck(false, `theme "${themeName}" has no src/themes/${themeName}/index.css`);
-    else if (imported.length !== 1 || imported[0] !== themeName) themeCheck(false, `the main CSS must import exactly the theme "${themeName}", found ${imported.length ? `"${imported.join('", "')}"` : "none"}`);
-    else if (!htmlOk) themeCheck(false, `index.html must set data-theme="${config.themeAttribute}" on <html>`);
-    else if (!inline) themeCheck(true, `custom theme "${themeName}", connected explicitly`);
+    const changes = diffTokens(readJson(join(root, THEME_BASE_FILE)).tokens, tokensOf(mainCssText));
+    if (changes.length) {
+      const list = changes.slice(0, 5).map((item) => `${item.token} in ${item.selector}`).join(", ");
+      add(false, `the main CSS changes standard theme tokens (${list}${changes.length > 5 ? ", …" : ""}); a theme change goes in a theme folder (src/themes/<name>/, theme.mjs connect)`, config.mainCss);
+    }
   }
+  if (themeName === DEFAULT_THEME) {
+    if (imported.length) add(false, `config says theme "${DEFAULT_THEME}", but the main CSS imports the theme "${imported.join('", "')}"`, config.mainCss);
+    else if (!checks.some((check) => check.status === "fail")) add(true, "standard shadcn/ui theme, no overrides");
+  } else if (!existsSync(join(root, "src", "themes", themeName, "index.css"))) add(false, `theme "${themeName}" has no src/themes/${themeName}/index.css`);
+  else if (imported.length !== 1 || imported[0] !== themeName) add(false, `the main CSS must import exactly the theme "${themeName}", found ${imported.length ? `"${imported.join('", "')}"` : "none"}`, config.mainCss);
+  else if (!checks.some((check) => check.status === "fail")) add(true, `custom theme "${themeName}", connected explicitly`);
   return checks;
 }
 
@@ -119,7 +133,7 @@ function checkContractAuthorship() {
 
 const sections = [
   ["design-system-only", "Design system only", checkDesignSystemOnly(root, config)],
-  ["heroui-not-restyled", "HeroUI not restyled", checkHerouiNotRestyled()],
+  ["ui-not-restyled", "shadcn/ui not restyled", checkUiNotRestyled()],
   ["theme", "Theme", checkTheme()],
   ["sample-data", "Sample data", checkSampleData()],
   ["contracts", "Contracts", checkContractAuthorship()],

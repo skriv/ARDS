@@ -44,7 +44,7 @@ export function loadRole(root) {
 }
 
 /** The version of a package installed in the project, or null. */
-export function installedVersion(root, name = "@heroui/react") {
+export function installedVersion(root, name) {
   try {
     return readJson(join(root, "node_modules", name, "package.json")).version;
   } catch {
@@ -167,7 +167,7 @@ export function matchesAny(relPath, globs) {
   return globs.some((glob) => globToRegExp(glob).test(normal));
 }
 
-const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", ".heroui-docs", ".ards"]);
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".next", ".ards"]);
 
 /** Every project file (relative path) for which `keep` returns true. */
 export function walkFiles(root, keep) {

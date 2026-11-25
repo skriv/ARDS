@@ -7,7 +7,7 @@
   "designers": [
     "skriv80@gmail.com"
   ],
-  "theme": "heroui-default",
+  "theme": "shadcn-default",
   "themePaths": [
     "src/index.css",
     "src/themes/**",

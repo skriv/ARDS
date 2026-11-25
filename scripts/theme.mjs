@@ -1,14 +1,17 @@
 #!/usr/bin/env node
-// Connects or disconnects a custom theme. The standard HeroUI theme is the default;
-// a custom theme is a separate folder, src/themes/<name>/, in HeroUI's documented layout
-// (index.css, variables.css, components/), and is switched on by one import and the
-// data-theme attribute on <html>.
+// Connects or disconnects a custom theme. The standard theme is the tokens `shadcn init`
+// wrote into the main CSS (recorded in .ards/theme.base.json); they are never edited in place.
+// A custom theme is a separate folder, src/themes/<name>/index.css, that overrides the
+// tokens for light (`html:root`) and dark (`html.dark`) and is switched on by one import.
+// The selectors are one step more specific than the standard `:root` / `.dark`, so the
+// theme wins whatever the order of the CSS.
 // Usage: node theme.mjs status
 //        node theme.mjs connect <name> [--from <folder>]
 //        node theme.mjs disconnect
 import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { loadConfig, requireProjectRoot, walkFiles } from "./lib/common.mjs";
+import { loadConfig, readJson, requireProjectRoot, walkFiles } from "./lib/common.mjs";
+import { DEFAULT_THEME, THEME_BASE_FILE, diffTokens, tokensOf } from "./lib/shadcn.mjs";
 
 const [command = "status", ...rest] = process.argv.slice(2);
 const root = requireProjectRoot();
@@ -16,7 +19,6 @@ const config = loadConfig(root);
 const configFile = join(root, ".ards", "config.json");
 const themesDir = join(root, "src", "themes");
 const mainCss = join(root, config.mainCss);
-const htmlFiles = ["index.html"].map((name) => join(root, name)).filter(existsSync);
 const IMPORT = /^@import\s+["'][^"']*themes\/[^"']+\/index\.css["'];?[ \t]*\n?/gm;
 
 const fail = (message) => {
@@ -24,32 +26,31 @@ const fail = (message) => {
   process.exit(2);
 };
 const localThemes = () => (existsSync(themesDir) ? readdirSync(themesDir).filter((name) => statSync(join(themesDir, name)).isDirectory()) : []);
-const saveConfig = (changes) => writeFileSync(configFile, `${JSON.stringify({ ...config, ...changes }, null, 2)}\n`);
+const saveConfig = (changes) => {
+  const { themeAttribute, ...current } = config;
+  writeFileSync(configFile, `${JSON.stringify({ ...current, ...changes }, null, 2)}\n`);
+};
 
-function setHtmlTheme(value) {
-  for (const file of htmlFiles) {
-    const html = readFileSync(file, "utf8");
-    const next = /<html[^>]*\sdata-theme=/.test(html)
-      ? html.replace(/(<html[^>]*\sdata-theme=)"[^"]*"/, `$1"${value}"`)
-      : html.replace(/<html/, `<html data-theme="${value}"`);
-    writeFileSync(file, next);
-  }
-}
-
+/** Puts the theme import right after the last @import of the main CSS (imports must come first). */
 function setImport(line) {
   let css = readFileSync(mainCss, "utf8").replace(IMPORT, "");
   if (line) {
-    const anchor = /@import\s+["']@heroui\/styles["'];?[ \t]*\n?/;
-    if (!anchor.test(css)) fail(`${config.mainCss} does not import "@heroui/styles"; run /ards-init first.`);
-    css = css.replace(anchor, (found) => `${found.endsWith("\n") ? found : `${found}\n`}${line}\n`);
+    const imports = [...css.matchAll(/^@import\s+[^;]+;[ \t]*\n?/gm)];
+    if (!imports.some((match) => /shadcn\/tailwind\.css/.test(match[0]))) fail(`${config.mainCss} does not import "shadcn/tailwind.css"; run /ards-init first.`);
+    const last = imports[imports.length - 1];
+    const at = last.index + last[0].length;
+    css = `${css.slice(0, at)}${last[0].endsWith("\n") ? "" : "\n"}${line}\n${css.slice(at)}`;
   }
   writeFileSync(mainCss, css);
 }
 
 if (command === "status") {
-  console.log(`Active theme: ${config.theme ?? "heroui-default"}${config.themeAttribute ? ` (data-theme="${config.themeAttribute}")` : ""}`);
+  console.log(`Active theme: ${config.theme ?? DEFAULT_THEME}`);
   console.log(`Themes in src/themes/: ${localThemes().join(", ") || "none"}`);
-  console.log("Standard theme and Theme Builder presets for reference: .ards/heroui/themes/");
+  if (existsSync(join(root, THEME_BASE_FILE))) {
+    const changes = diffTokens(readJson(join(root, THEME_BASE_FILE)).tokens, tokensOf(readFileSync(mainCss, "utf8")));
+    console.log(changes.length ? `The main CSS changes ${changes.length} standard token(s); move them into a theme folder.` : `Standard tokens unchanged (${THEME_BASE_FILE}).`);
+  } else console.log(`No ${THEME_BASE_FILE}; run shadcn-kit.mjs setup.`);
   process.exit(0);
 }
 
@@ -57,41 +58,35 @@ if (command === "connect") {
   const name = rest.find((arg) => !arg.startsWith("--"));
   const fromAt = rest.indexOf("--from");
   const from = fromAt >= 0 ? resolve(process.cwd(), rest[fromAt + 1]) : null;
-  if (!name || !/^[a-z][a-z0-9-]*$/.test(name) || name === rest[fromAt + 1]) fail("Usage: theme.mjs connect <name> [--from <folder>]   (name in kebab-case)");
-  if (name === "heroui-default") fail('"heroui-default" is the standard theme; use "theme.mjs disconnect" to go back to it.');
+  if (!name || !/^[a-z][a-z0-9-]*$/.test(name) || (fromAt >= 0 && name === rest[fromAt + 1])) fail("Usage: theme.mjs connect <name> [--from <folder>]   (name in kebab-case)");
+  if (name === DEFAULT_THEME) fail(`"${DEFAULT_THEME}" is the standard theme; use "theme.mjs disconnect" to go back to it.`);
 
   const folder = join(themesDir, name);
   if (from) {
-    if (!existsSync(join(from, "index.css"))) fail(`${from} has no index.css; a theme folder needs index.css, variables.css and components/.`);
+    if (!existsSync(join(from, "index.css"))) fail(`${from} has no index.css; a theme folder needs an index.css with html:root and html.dark token overrides.`);
     if (existsSync(folder)) fail(`src/themes/${name}/ already exists. Remove it first, or connect it without --from.`);
     cpSync(from, folder, { recursive: true });
   }
   if (!existsSync(join(folder, "index.css"))) fail(`src/themes/${name}/index.css not found. Create the theme there, or pass --from <folder>.`);
 
-  // Which data-theme value switches it on: <name>-light, <name>, or the first one it declares.
-  const declared = new Set();
-  for (const rel of walkFiles(folder, (file) => file.endsWith(".css"))) {
-    for (const match of readFileSync(join(folder, rel), "utf8").matchAll(/\[data-theme=["']([^"']+)["']\]/g)) declared.add(match[1]);
+  const selectors = new Set();
+  for (const rel of walkFiles(folder, (file) => file.endsWith(".css"))) for (const selector of Object.keys(tokensOf(readFileSync(join(folder, rel), "utf8")))) selectors.add(selector);
+  if (!selectors.has("html:root") && !selectors.has("html.dark")) {
+    fail(`The theme overrides no tokens under "html:root" or "html.dark" (found: ${[...selectors].join(", ") || "none"}). Use those selectors so the theme wins over the standard :root and .dark.`);
   }
-  const attribute = [`${name}-light`, name].find((value) => declared.has(value)) ?? [...declared][0];
-  if (!attribute) fail(`The theme declares no [data-theme="…"] selector, so it cannot be switched on. See .ards/heroui/docs/guides/theming-for-agents.md.`);
 
   const importPath = relative(dirname(mainCss), join(folder, "index.css")).split(sep).join("/");
   setImport(`@import "${importPath.startsWith(".") ? importPath : `./${importPath}`}";`);
-  setHtmlTheme(attribute);
-  saveConfig({ theme: name, themeAttribute: attribute });
-
-  console.log(`Theme "${name}" is connected (data-theme="${attribute}"${declared.has(`${name}-dark`) ? `, dark variant "${name}-dark"` : ""}).`);
+  saveConfig({ theme: name });
+  console.log(`Theme "${name}" is connected${selectors.has("html.dark") ? " (light and dark)" : " (light only: dark keeps the standard tokens)"}.`);
   console.log("Next, as /ards-design does: write a theme contract and update DESIGN.md.");
   process.exit(0);
 }
 
 if (command === "disconnect") {
   setImport(null);
-  setHtmlTheme("light");
-  const { themeAttribute, ...restConfig } = config;
-  writeFileSync(configFile, `${JSON.stringify({ ...restConfig, theme: "heroui-default" }, null, 2)}\n`);
-  console.log("Back on the standard HeroUI theme. The theme folder in src/themes/ was left in place.");
+  saveConfig({ theme: DEFAULT_THEME });
+  console.log("Back on the standard shadcn/ui theme. The theme folder in src/themes/ was left in place.");
   console.log("Next: write a theme contract.");
   process.exit(0);
 }

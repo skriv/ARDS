@@ -6,6 +6,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--dir", "demo", "dev"],
       "port": 5199
+    },
+    {
+      "name": "ards-demo-alt",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "demo", "exec", "vite", "--port", "5200", "--strictPort"],
+      "port": 5200
     }
   ]
 }

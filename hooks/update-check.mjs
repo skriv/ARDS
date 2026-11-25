@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// At the start of a session in a project connected to ARDS: is there a newer HeroUI,
-// and does the local kit match the installed version? Asks the npm registry at most
+// At the start of a session in a project connected to ARDS: do the project's shadcn/ui
+// components still match the registry, and is a newer shadcn CLI out? Checks at most
 // once a day (the answer is cached in .ards/tmp/). It only reports; nothing is updated here.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -15,8 +15,8 @@ try {
 const root = findProjectRoot(input.cwd ?? process.cwd());
 if (!root) process.exit(0);
 
-const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "heroui-update.mjs");
-const run = spawnSync(process.execPath, [script, "check", "--json", "--max-age", "24"], { cwd: root, encoding: "utf8", timeout: 8000 });
+const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "shadcn-update.mjs");
+const run = spawnSync(process.execPath, [script, "check", "--json", "--max-age", "24"], { cwd: root, encoding: "utf8", timeout: 55000 });
 let result;
 try {
   result = JSON.parse(run.stdout);
@@ -25,11 +25,9 @@ try {
 }
 
 const notes = [];
-if (result.updateAvailable) {
-  notes.push(`HeroUI ${result.latest} is available; this project is on ${result.installed}. Tell the user once, in one sentence, and offer /ards-update. Do not update on your own.`);
+if (result.differ?.length) {
+  notes.push(`${result.differ.length} shadcn/ui component(s) differ from the registry (${result.differ.map((item) => item.component).join(", ")}): an upstream update or a local edit. Tell the user once, in one sentence, and offer /ards-update. Do not update on your own.`);
 }
-if (result.kitStale) {
-  notes.push(`The local HeroUI kit (.ards/heroui/) is ${result.kit ?? "missing"} but the installed version is ${result.installed}. Run "heroui-kit.mjs sync" before reading HeroUI docs or source from it.`);
-}
+if (result.cliUpdate) notes.push(`shadcn ${result.cliLatest} is available; this project has ${result.cli}. Mention it with the above; /ards-update applies it.`);
 if (notes.length === 0) process.exit(0);
 console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: `ARDS: ${notes.join(" ")}` } }));
