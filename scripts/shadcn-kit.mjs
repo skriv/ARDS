@@ -9,6 +9,7 @@
 //
 // Usage: node shadcn-kit.mjs setup [--base radix|base|aria] [--preset <name|code>] [--rebase-theme] [--json]
 //        node shadcn-kit.mjs status [--json]
+//        node shadcn-kit.mjs rules        rewrite only the managed rules block in CLAUDE.md / AGENTS.md
 // Component source is copied into the project by the shadcn CLI; nothing else downloaded is executed.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -52,7 +53,7 @@ function rulesBlock() {
 - **Compose.** Follow the \`shadcn\` skill in \`.claude/skills/shadcn/\`: forms are \`FieldGroup\` + \`Field\`, option sets are \`ToggleGroup\`, custom triggers use \`asChild\`, built-in variants before classes, \`className\` for layout only.
 - **Theme.** The active theme is \`${config.theme ?? DEFAULT_THEME}\` (see \`.ards/config.json\`). \`${DEFAULT_THEME}\` is the tokens \`shadcn init\` wrote into \`${config.mainCss}\`, recorded in \`${THEME_BASE_FILE}\`; they are never edited in place. A custom theme is a separate folder in \`src/themes/<name>/\`, connected with \`theme.mjs connect\`. Dark mode is the \`dark\` class on \`<html>\`.
 - [DESIGN.md](./DESIGN.md) — tokens and visual guidance; follow it.
-- **Contracts.** Design changes are made with \`/ards-design\`; each pull request carries one contract, \`.ards/contracts/<id>.md\`: the whole flow the change builds, as scenarios. \`/ards-code-review\` walks every scenario on the wired screen.
+- **Contracts.** Design changes are made with \`/ards-design\`; each flow has one contract, \`.ards/contracts/<id>.md\`: the whole flow the change builds, as scenarios. Changes made one after another form a batch on one branch, one commit per contract, and go out as one pull request with \`/ards-pr\`. \`/ards-code-review\` walks every scenario of every contract on the wired screen.
 <!-- ards:end -->`;
 }
 
@@ -255,6 +256,11 @@ if (command === "setup") {
   process.exit(result.warnings.length ? 1 : 0);
 }
 
+if (command === "rules") {
+  console.log(`ARDS rules block written to ${writeRules().join(", ")}.`);
+  process.exit(0);
+}
+
 if (command === "status") {
   const state = status();
   if (asJson) console.log(JSON.stringify(state, null, 2));
@@ -263,11 +269,11 @@ if (command === "status") {
     else {
       console.log(`shadcn/ui ${state.style} (base ${state.base}, icons ${state.iconLibrary}); components in ${state.ui}/: ${state.components.join(", ") || "none yet"}`);
       console.log(`  skill ${state.skill ? "yes" : "MISSING"}, MCP ${state.mcp ? "yes" : "MISSING"}, theme baseline ${state.themeBase ? "yes" : "MISSING"}, rules block ${state.rules ? "current" : "OUT OF DATE"}`);
-      if (!state.ok) console.log("  Run: shadcn-kit.mjs setup");
+      if (!state.ok) console.log(state.skill && state.mcp && state.themeBase ? "  Run: shadcn-kit.mjs rules" : "  Run: shadcn-kit.mjs setup");
     }
   }
   process.exit(state.ok ? 0 : 1);
 }
 
-console.error("Usage: shadcn-kit.mjs setup [--base radix] [--preset nova] [--rebase-theme] | status   [--json]");
+console.error("Usage: shadcn-kit.mjs setup [--base radix] [--preset nova] [--rebase-theme] | status [--json] | rules");
 process.exit(2);

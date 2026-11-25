@@ -3,7 +3,8 @@
 // It then lists every scenario of the contract; /ards-code-review walks them on the wired
 // screen and records the result of each one in the report.
 // Usage: node review.mjs [contract-id ...] [--all] [--json]
-//   default   the contracts this branch adds or changes (compared with baseBranch, "main")
+//   default   the contracts this branch adds or changes (compared with baseBranch, "main");
+//             a design batch carries several, and the report gives a verdict per contract
 //   --all     every contract in .ards/contracts/
 // Writes .ards/reports/review.md and exits 0 only when every script check passed.
 import { spawnSync } from "node:child_process";
@@ -31,7 +32,7 @@ function run(script, extra) {
   }
 }
 
-const noContract = { ok: false, results: [{ id: "contract", checks: [{ id: "contract", status: "fail", message: "no contract in .ards/contracts/; every design pull request carries one (/ards-design)" }] }] };
+const noContract = { ok: false, results: [{ id: "contract", checks: [{ id: "contract", status: "fail", message: "no contract in .ards/contracts/; every design pull request carries at least one (/ards-design)" }] }] };
 const stages = [
   ["Contract", contracts.length ? run("validate-contract.mjs", contractIds) : noContract],
   ["Project checks", run("static-check.mjs", ["--phase", "review"])],
@@ -45,7 +46,31 @@ lines.push(`# ARDS code review — ${ok ? "scripts PASS, scenarios TO CHECK" : "
 lines.push("");
 lines.push(`Branch \`${git(root, ["rev-parse", "--abbrev-ref", "HEAD"]) ?? "?"}\` at \`${git(root, ["rev-parse", "--short", "HEAD"]) ?? "?"}\`${git(root, ["status", "--porcelain"]) ? " (with uncommitted changes)" : ""}. Contract(s): ${contractIds.map((id) => `\`${id}\``).join(", ") || "none"}. ${count("pass")} script checks passed, ${count("fail")} failed, ${count("warn")} warnings.`);
 lines.push("");
+// Per contract: its own layout, and the project-check failures in the files of its Scope. A
+// failure in a file no contract lists blocks the whole pull request.
+const stageResults = (title) => stages.find(([name]) => name === title)[1].results;
+const projectFailures = stageResults("Project checks").flatMap((result) => result.checks).filter((check) => check.status === "fail");
+const perContract = contracts.map((file) => {
+  const id = contractId(file);
+  const contract = parseContract(file);
+  const layout = stageResults("Contract").find((result) => result.id === id);
+  const layoutFailed = layout ? layout.checks.filter((check) => check.status === "fail").length : 1;
+  const own = projectFailures.filter((check) => check.file && contract.scope.includes(check.file));
+  return { id, name: contract.name ?? id, version: contract.version, scenarios: contract.scenarios.length, layoutFailed, projectFailed: own.length, ok: layoutFailed === 0 && own.length === 0 };
+});
+const claimed = new Set(contracts.flatMap((file) => parseContract(file).scope));
+const unowned = projectFailures.filter((check) => !check.file || !claimed.has(check.file));
+
 lines.push(ok ? "The script checks pass. The verdict depends on the scenarios below: every one must pass on the wired screen; then a person decides on the merge." : "Do not merge yet: the items marked FAIL break the contract or the project rules.");
+if (perContract.length > 1 || unowned.length) {
+  lines.push("", "## Verdict per contract", "", "| Contract | Layout | Project checks in its Scope | Scenarios | Verdict |", "| --- | --- | --- | --- | --- |");
+  for (const entry of perContract)
+    lines.push(`| ${entry.name} · v${entry.version ?? "?"} (\`${entry.id}\`) | ${entry.layoutFailed ? `FAIL (${entry.layoutFailed})` : "PASS"} | ${entry.projectFailed ? `FAIL (${entry.projectFailed})` : "PASS"} | ${entry.scenarios} TO CHECK | ${entry.ok ? "TO CHECK" : "FAIL"} |`);
+  if (unowned.length)
+    lines.push("", `${unowned.length} project check(s) failed in files no contract lists (${[...new Set(unowned.map((check) => check.file ?? check.id))].join(", ")}): they block the whole pull request, whichever contract is moved out.`);
+  if (perContract.length > 1)
+    lines.push("", "A contract whose verdict ends FAIL can be moved to its own pull request so the rest can merge: `node <ARDS>/scripts/batch.mjs split <id>` (the designer's decision).");
+}
 for (const [title, stage] of stages) {
   lines.push("", `## ${title} — ${stage.ok ? "PASS" : "FAIL"}`);
   for (const result of stage.results) {
@@ -62,7 +87,7 @@ for (const [title, stage] of stages) {
   }
 }
 
-lines.push("", "## Scenarios — TO CHECK", "", "Run each scenario on the wired screen, as the contract's Verification section says, in order: they form one flow. Replace TO CHECK with PASS, FAIL or SKIPPED and write what was seen.");
+lines.push("", "## Scenarios — TO CHECK", "", "Run each scenario on the wired screen, as its contract's Verification section says, contract by contract and in order: each contract is one flow. Replace TO CHECK with PASS, FAIL or SKIPPED and write what was seen.");
 for (const file of contracts) {
   const contract = parseContract(file);
   lines.push("", `### ${contract.name ?? contractId(file)} · v${contract.version ?? "?"} (\`.ards/contracts/${contractId(file)}.md\`)`, "", "| Result | ID | Action or condition | Expected observation | Seen |", "| --- | --- | --- | --- | --- |");
@@ -73,7 +98,7 @@ const reportFile = join(root, ".ards", "reports", "review.md");
 mkdirSync(dirname(reportFile), { recursive: true });
 writeFileSync(reportFile, `${lines.join("\n")}\n`);
 
-if (asJson) console.log(JSON.stringify({ ok, contracts: contractIds, report: ".ards/reports/review.md", stages: Object.fromEntries(stages) }, null, 2));
+if (asJson) console.log(JSON.stringify({ ok, contracts: contractIds, perContract, unowned: unowned.map(({ id, file, line, message }) => ({ id, file, line, message })), report: ".ards/reports/review.md", stages: Object.fromEntries(stages) }, null, 2));
 else {
   console.log(lines.join("\n"));
   console.log(`\nReport saved to .ards/reports/review.md`);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks contracts (.ards/contracts/<id>.md, one per pull request) against their layout:
+// Checks contracts (.ards/contracts/<id>.md, one per flow; a pull request may carry several) against their layout:
 // title with version, intro, Scope, Integration, Acceptance scenarios, Verification.
 // Usage: node validate-contract.mjs [contract-id ...] [--json]
 import { existsSync } from "node:fs";

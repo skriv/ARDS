@@ -52,7 +52,7 @@ export function installedVersion(root, name) {
   }
 }
 
-/** Contracts: one Markdown file per pull request, .ards/contracts/<id>.md. */
+/** Contracts: one Markdown file per flow, .ards/contracts/<id>.md; a pull request may carry several. */
 export function listContracts(root) {
   const dir = join(root, ".ards", "contracts");
   if (!existsSync(dir)) return [];
@@ -79,12 +79,13 @@ export function selectContracts(root, ids = []) {
 
 /**
  * Contracts this branch adds or changes compared with its base (committed, staged,
- * unstaged or new). Falls back to every contract when git cannot tell.
+ * unstaged or new). Falls back to every contract when git cannot tell or nothing changed,
+ * unless `fallback` is false.
  */
-export function changedContracts(root, base = "main") {
+export function changedContracts(root, base = "main", { fallback = true } = {}) {
   const all = listContracts(root);
   const top = git(root, ["rev-parse", "--show-toplevel"]);
-  if (!top) return all;
+  if (!top) return fallback ? all : [];
   const mergeBase = git(root, ["merge-base", "HEAD", base]);
   const changed = new Set(
     [
@@ -95,7 +96,7 @@ export function changedContracts(root, base = "main") {
       .map((rel) => resolve(top, rel)),
   );
   const picked = all.filter((file) => changed.has(resolve(file)));
-  return picked.length ? picked : all;
+  return picked.length || !fallback ? picked : all;
 }
 
 /**

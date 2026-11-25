@@ -1,6 +1,6 @@
 ---
 name: ards-design
-description: Designer / PM workflow of ARDS — make any UI change in the project with shadcn/ui components, from one element to a whole screen (replace or restyle an element, build a widget or a new component, update an existing component such as filters, add menu items, build a new screen, change the theme), with static sample data instead of business logic, and write the one contract of the pull request — the whole flow as scenarios — that the developer's work is later reviewed against. Use for requests like "replace this button with a shadcn component", "build a call statistics widget", "update the filters", "add a menu item", "make a new screen", "change the accent colour", "/ards-design".
+description: Designer / PM workflow of ARDS — make any UI change in the project with shadcn/ui components, from one element to a whole screen (replace or restyle an element, build a widget or a new component, update an existing component such as filters, add menu items, build a new screen, change the theme), with static sample data instead of business logic, and write the contract of the flow — the whole flow as scenarios — that the developer's work is later reviewed against. Changes made one after another collect in one batch (one branch, one commit per contract) until the designer says to open the pull request. Use for requests like "replace this button with a shadcn component", "build a call statistics widget", "update the filters", "add a menu item", "make a new screen", "change the accent colour", "/ards-design".
 ---
 
 # Design a change and write its contract
@@ -9,7 +9,9 @@ You are working for a designer or PM. They describe a change in plain words — 
 
 `<ARDS>` is the plugin root: two levels above this file. Run scripts from the project root. If `.ards/config.json` is missing, run `/ards-init` first. If `.ards/local.json` says `developer`, stop: design changes and their contracts are made by a designer.
 
-Read [references/contract.md](references/contract.md) before writing the contract. A pull request has **one contract**, `.ards/contracts/<id>.md`, covering the whole flow the change builds — components affect each other (a button opens a drawer, the drawer changes the filter), so the contract follows the full cycle, never one element or one state.
+Read [references/contract.md](references/contract.md) before writing the contract. Each flow has **one contract**, `.ards/contracts/<id>.md`, covering the whole flow the change builds — components affect each other (a button opens a drawer, the drawer changes the filter), so the contract follows the full cycle, never one element or one state.
+
+**Batches.** A designer usually makes several changes in a row: an icon, then the log-out button, then a filter. They all go into one **batch** — everything made until the designer says "open the pull request" — on one branch `design/<batch>`, with **one commit per contract** (its code, its contract and its video together). Nothing leaves the computer until then; the pull request is opened once, at the end, with `/ards-pr`. `node <ARDS>/scripts/batch.mjs status` shows the batch: its contracts and commits, files several contracts share, and changes outside every contract.
 
 ## Rules of the role
 
@@ -25,11 +27,11 @@ Read [references/contract.md](references/contract.md) before writing the contrac
   - A component that is not installed yet: `shadcn add <name>` — never write or copy a file into `src/components/ui/` by hand. Include each new ui file in the contract's `## Scope`.
   - Changing an installed component (a new variant, say) is a design change: edit it in `src/components/ui/`, list the file in `## Scope`. Never `shadcn add --overwrite` an existing component without showing `shadcn add <name> --diff` and getting a yes: it replaces local edits.
 - Follow `DESIGN.md`. Use semantic tokens (`bg-primary`, `text-muted-foreground`, `border-border`) and component variants.
-- **One contract per pull request, whatever its size.** One button or a whole screen, the contract describes the full flow the change creates, including its effect on components it did not create (a new drawer that changes an existing filter and list).
+- **One contract per flow, whatever its size.** One button or a whole screen, the contract describes the full flow the change creates, including its effect on components it did not create (a new drawer that changes an existing filter and list). Several flows in one batch are several contracts, each in its own commit.
 
 ## What a designer can ask for
 
-Any UI change. Size the work to the request; the steps are the same for all of them, and there is always one contract, covering the whole flow.
+Any UI change. Size the work to the request; the steps are the same for all of them, and each flow has one contract, covering the whole flow.
 
 | Request | What you build | What the contract's scenarios cover |
 | --- | --- | --- |
@@ -41,11 +43,15 @@ Any UI change. Size the work to the request; the steps are the same for all of t
 | Build a new screen ("an Analytics screen") | The screen file, its navigation entry, its widgets and sample data, all on shadcn/ui | The screen from first open through every action, across its widgets |
 | Change the theme | See "Theme changes" below | Every screen still reads and works in the new theme |
 
-One request may combine several rows ("add a Filters button that opens a drawer, and the drawer's choices change the agents list"). It is still one change: one branch, one pull request, one contract that walks the button → drawer → filter → list cycle.
+One request may combine several rows ("add a Filters button that opens a drawer, and the drawer's choices change the agents list"). It is still one change: one contract that walks the button → drawer → filter → list cycle, one commit in the batch.
 
 ## Steps
 
-1. **Understand the request and plan it.** Find the screens and components involved; if two candidates fit, show both and ask. Trace what the change affects beyond what it creates: what each new control opens, changes or refreshes. For anything bigger than one element, tell the designer the plan in plain words before building: what will appear where, which sample data it shows, how it affects the rest of the screen, and what the developer will have to wire. Build after they agree. Work on a new branch `design/<id>` (ask before creating it).
+1. **Understand the request and plan it.** Find the screens and components involved; if two candidates fit, show both and ask. Trace what the change affects beyond what it creates: what each new control opens, changes or refreshes. For anything bigger than one element, tell the designer the plan in plain words before building: what will appear where, which sample data it shows, how it affects the rest of the screen, and what the developer will have to wire. Build after they agree.
+   **Find the batch.** Run `node <ARDS>/scripts/batch.mjs status`.
+   - On a `design/…` branch that is not merged yet: this change joins that batch. Do not ask.
+   - On `baseBranch` (or any other branch): this starts a new batch. Ask once for a short name for the batch (suggest one from the request, e.g. `sidebar-polish`) and create `design/<batch>` from `baseBranch`. If the working tree has uncommitted changes that do not belong to this request, say so and ask before moving them.
+   - **Same flow again:** if the request changes a flow that already has a contract (in this batch, or merged earlier), this change updates that contract to the next version — do it without asking, and tell the designer ("this is a change to the log-out flow, so its contract becomes v2"). A new flow gets a new contract.
 2. **Choose the components and their props** from the docs. Say in one sentence per part what you chose and why. Reuse a component the project already has when it fits.
 3. **Build it.**
    - Every part with data-driven states (pending, disabled, error, empty, selected) or handlers lives in a presentational component in `src/components/` whose props are those states, the data and the handlers. The screen keeps its logic, or for a new screen its sample data and local UI state, and renders the components.
@@ -57,13 +63,14 @@ One request may combine several rows ("add a Filters button that opens a drawer,
    - `node <ARDS>/scripts/static-check.mjs --phase design` — sample data shows as SKIP; anything FAIL is yours to fix.
    - The project's build.
 6. **Walk the scenarios yourself** in the running app with `agent-browser`, in order, as `/ards-code-review` will. Every scenario that can run on sample data must pass now; fix the build or the contract until it does. Scenarios that need the real backend (a saved record, a server error) are for after wiring: say which.
-7. **Show the designer** the changed screens in the running app and the contract, scenario by scenario. Report any accessibility problem you saw (for example low contrast or a missing label) and let the designer decide. Change and repeat from step 3 until they approve.
-8. **Commit and open the pull request** — only when the user says so. The pull request carries three things:
+7. **Show the designer** the changed screens in the running app and the contract, scenario by scenario. Report any accessibility problem you saw (for example low contrast or a missing label) and let the designer decide. Change and repeat from step 3 until they approve. If they ask for a video, record it now (`/ards-record`), before the commit.
+8. **Save the change to the batch** once the designer approves it: ask "Save this change to the batch?" and, on yes, make **one local commit** with exactly this change — its code, sample files, its contract and its video, and nothing else (stage the files by name; never `git add -A`). Message: `Design: <what changed> (contract <id>)`. A change to an existing contract's flow is its own commit too, with the new version. Nothing is pushed. Run `batch.mjs status` and make sure the commit shows under its contract and no file is left outside every contract. Then tell the designer what is in the batch so far and that the pull request opens when they say so.
+9. **Open the pull request** only when the designer says so ("open the PR", "that's all"): follow `/ards-pr`. It checks the whole batch, builds the description from every contract and opens one pull request. For each change the pull request carries:
    - **The changed code with static data:** components, screens, navigation entries and sample files, so the flow runs before any business logic is wired.
    - **The contract** `.ards/contracts/<id>.md`: the developer's work is checked against it after the logic is wired.
    - **The video** `.ards/recordings/<id>.mp4`, if one was recorded in this session (`/ards-record`). Commit it with the rest; it is not optional when it exists.
 
-   The description starts from the contract: its name and version, what this version changed, a link to the file and to the video when there is one, then its `## Integration` section — what the developer must wire, sample data first. End with "Run `/ards-code-review` after wiring: it walks every scenario of the contract on the wired screen."
+   The description is built by `node <ARDS>/scripts/batch.mjs pr-body`: a table of the changes, what each version changed, then every `## Integration` section — what the developer must wire, sample data first.
 
 ## Theme changes
 
@@ -78,9 +85,9 @@ The theme is every file matched by `themePaths` in `.ards/config.json`.
    - Connect: `node <ARDS>/scripts/theme.mjs connect <name>` (or `--from <folder>` for a ready theme folder). Back to the standard theme: `theme.mjs disconnect`. `theme.mjs status` shows the active theme.
    - Component variants are not theme: they live in the component in `src/components/ui/`.
 2. Update `DESIGN.md` so it matches the CSS (the token table: old and new values). The CSS is the source of truth.
-3. Write the pull request's contract: what changed in the theme (each token, old and new value, light and dark) in the first paragraph and `## Integration`, the theme files in `## Scope`, and scenarios that open every screen and check it still reads and works (text, focus, states, light and dark).
+3. Write the theme change's contract: what changed in the theme (each token, old and new value, light and dark) in the first paragraph and `## Integration`, the theme files in `## Scope`, and scenarios that open every screen and check it still reads and works (text, focus, states, light and dark).
 4. Run `node <ARDS>/scripts/review.mjs`, walk the scenarios, and show the result.
-5. Validate, then commit on the user's word.
+5. Validate, then save it to the batch as its own commit (step 8 above).
 
 ## Updating shadcn components
 

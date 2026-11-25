@@ -4,22 +4,35 @@ A Claude Code plugin that connects to an existing React project and lets a desig
 
 ## How it works
 
-1. **A designer or PM** forks the project, runs `/ards-init` and describes the change in their own words — anything from "replace the Save button with a shadcn component" to "add a Filters button that opens a drawer, and the choice in the drawer changes the agents list". `/ards-design` builds the interface on shadcn/ui with static data instead of the backend, writes **one contract for the whole PR** and opens a pull request.
+1. **A designer or PM** forks the project, runs `/ards-init` and describes the change in their own words — anything from "replace the Save button with a shadcn component" to "add a Filters button that opens a drawer, and the choice in the drawer changes the agents list". `/ards-design` builds the interface on shadcn/ui with static data instead of the backend and writes **one contract for the flow**. The designer can go on with the next change and the next: they collect in one **batch**, and when the designer says so, `/ards-pr` opens **one pull request** for all of them.
 2. **The developer** sees the whole flow in the PR and the contract's `Integration` section: which calls to wire and which sample data to replace with real data. They wire the logic.
-3. **`/ards-code-review`** walks every scenario of the contract, in order, on the wired screen — as one flow: button → drawer → filter → list. Plus the project-wide checks. The result is PASS or FAIL with reasons. A person decides on the merge.
+3. **`/ards-code-review`** walks every scenario of every contract, in order, on the wired screen — each contract as one flow: button → drawer → filter → list. Plus the project-wide checks. The result is PASS or FAIL with reasons, per contract and overall. If one change fails, the designer can move it to its own pull request and the rest merges. A person decides on the merge.
 4. **`/ards-update`** compares the project's components with the shadcn registry, shows the differences, updates only the approved ones and walks the affected contracts again.
 5. **`/ards-record`** records a video: the contract's whole flow, scenario by scenario.
+6. **`/ards-pr`** opens the batch's one pull request, or moves a failed change out of it.
 
-**One contract per PR.** Components affect each other: a new button opens a drawer, the drawer changes a filter, the filter changes a list. So a contract is written not for one element or one state, but for the whole flow the designer or PM built. It is the file `.ards/contracts/<id>.md`, in the format of [feedback-flow.md](feedback-flow.md):
+**One contract per flow.** Components affect each other: a new button opens a drawer, the drawer changes a filter, the filter changes a list. So a contract is written not for one element or one state, but for the whole flow the designer or PM built. It is the file `.ards/contracts/<id>.md`, in the format of [feedback-flow.md](feedback-flow.md):
 - a title with the version `· vN` and a paragraph on what changed in this version;
 - `## Scope` — the files the flow runs through;
 - `## Integration` — what the developer wires: calls, errors, replacing the sample data;
 - `## Acceptance scenarios` — an "ID | action | what is seen" table, in the order of the flow;
 - `## Verification` — how to run the scenarios and where to control slow and failed responses.
 
-If a PR extends a flow that already has a contract, that contract is updated (next version) instead of a second one being written. Format and rules: [contract.md](skills/ards-design/references/contract.md).
+If a change extends a flow that already has a contract, that contract is updated (next version) instead of a second one being written — the agent does this on its own and says so. Format and rules: [contract.md](skills/ards-design/references/contract.md).
 
-**What a designer can do.** Anything about the interface. The steps are the same, there is always one contract, only the number of scenarios grows:
+**Several changes, one pull request.** A designer rarely changes one thing: an icon, then the log-out button, then a filter. Everything made until they say "open the pull request" is one **batch**:
+
+| | |
+| --- | --- |
+| Branch | one, `design/<batch>`, created by the first `/ards-design` of the batch from `baseBranch` |
+| Commits | one per contract: its code, sample data, contract and video together, saved locally when the designer approves the change |
+| Pull request | one, opened at the end by `/ards-pr` after checking all the changes together; the description lists every change and every `Integration` section |
+| Same flow again | the contract of that flow gets the next version, in a new commit |
+| One change fails review | `/ards-pr` moves it out (`batch.mjs split <id>`): a branch `design/<id>` with its commits, revert commits on the batch branch, the rest merges |
+
+`batch.mjs status` shows the batch at any time: its contracts and commits, files several contracts share, and changed files that belong to no contract.
+
+**What a designer can do.** Anything about the interface. The steps are the same, each flow has one contract, only the number of scenarios grows:
 
 | Request | What gets built | What the scenarios cover |
 | --- | --- | --- |
@@ -35,7 +48,7 @@ For anything bigger than one element, `/ards-design` first explains the plan in 
 
 **The boundary is business logic.** The designer builds markup, text, local UI state (an open drawer, a selected filter) and navigation entries. Everything that comes from the backend is shown with sample data from a `<Name>.sample.ts` file next to the component and passed in through props. API calls, saving, permissions and route guards are wired by the developer — all of it is listed in `Integration`. The review will not allow a merge while any file still imports sample data.
 
-**What goes into the pull request.** The changed code with static data (components, screens, navigation entries, sample data files), the contract, and the video `.ards/recordings/<id>.mp4` if one was recorded in this session.
+**What goes into the pull request.** For every change of the batch: the changed code with static data (components, screens, navigation entries, sample data files), its contract, and the video `.ards/recordings/<id>.mp4` if one was recorded.
 
 **Design system only.** Every control, field, overlay and navigation element comes from the shadcn/ui components in `src/components/ui/`; the `design-system-only` check runs over all source files on every review. Headings and text are plain `h1`–`h6` and `p`, but only with semantic tokens (`text-muted-foreground`). A tag inside a component with `asChild` (`<Button asChild><a …>`) is allowed. The exact wording of the rule is built from the lists in `scripts/lib/ds-only.mjs` and written into the rules block of the project's `CLAUDE.md`. When `/ards-design` touches a screen, it converts the whole screen; files of an existing project that are not converted yet are listed under `legacy` and only warn.
 
@@ -106,7 +119,8 @@ DESIGN.md                visual guide and token table, updated with the theme
 | `scripts/init-project.mjs [--write --role designer\|developer]` | diagnoses the stack and creates `.ards/` |
 | `scripts/validate-contract.mjs [id]` | contract format: versioned title, sections, scenario table, Scope files |
 | `scripts/static-check.mjs [--phase design\|review]` | project-wide checks: shadcn/ui only, components not restyled outside the theme, standard tokens untouched, sample data, contract authors |
-| `scripts/review.mjs [id] [--all]` | the contract and the project checks; the report `.ards/reports/review.md` with the table of scenarios that `/ards-code-review` walks in the browser. By default, the contracts changed on the branch |
+| `scripts/review.mjs [id] [--all]` | the contracts and the project checks; the report `.ards/reports/review.md` with a verdict per contract and the table of scenarios that `/ards-code-review` walks in the browser. By default, the contracts changed on the branch |
+| `scripts/batch.mjs status` / `pr-body` / `split <id> [--apply]` | the design batch on this branch: contracts, commits, shared files, files outside every contract; the pull request title and description; moving one change to its own branch |
 | `scripts/shadcn-kit.mjs setup` / `status` | shadcn/ui in the project: init (Radix), skill, MCP, base theme, `DESIGN.md`, rules |
 | `scripts/shadcn-update.mjs check [--diff]` / `apply <component …> [--all] [--cli]` | compares components with the registry, updates the approved ones, lists the affected contracts |
 | `scripts/theme.mjs status` / `connect` / `disconnect` | connects a custom theme |
