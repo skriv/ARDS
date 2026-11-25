@@ -4,7 +4,8 @@
 // screen and records the result of each one in the report.
 // Usage: node review.mjs [contract-id ...] [--all] [--json]
 //   default   the contracts this branch adds or changes (compared with baseBranch, "main"),
-//             never the contracts of earlier, already merged pull requests;
+//             or, for a batch stacked on an open one, compared with that parent batch:
+//             never the contracts of earlier pull requests, merged or still open;
 //             a design batch carries several, and the report gives a verdict per contract
 //   --all     every contract in .ards/contracts/
 // Writes .ards/reports/review.md and exits 0 only when every script check passed.
@@ -12,7 +13,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { changedContracts, contractId, git, listContracts, loadConfig, parseContract, requireProjectRoot, selectContracts } from "./lib/common.mjs";
+import { batchParent, changedContracts, contractId, git, listContracts, loadConfig, parseContract, requireProjectRoot, selectContracts } from "./lib/common.mjs";
 
 const args = process.argv.slice(2);
 const asJson = args.includes("--json");
@@ -21,7 +22,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = requireProjectRoot();
 const config = loadConfig(root);
 
-const contracts = ids.length ? selectContracts(root, ids) : args.includes("--all") ? listContracts(root) : changedContracts(root, config.baseBranch ?? "main", { fallback: false });
+const contracts = ids.length ? selectContracts(root, ids) : args.includes("--all") ? listContracts(root) : changedContracts(root, batchParent(root, config.baseBranch ?? "main").ref, { fallback: false });
 const contractIds = contracts.map(contractId);
 
 function run(script, extra) {

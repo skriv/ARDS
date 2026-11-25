@@ -53,7 +53,7 @@ function rulesBlock() {
 - **Compose.** Follow the \`shadcn\` skill in \`.claude/skills/shadcn/\`: forms are \`FieldGroup\` + \`Field\`, option sets are \`ToggleGroup\`, custom triggers use \`asChild\`, built-in variants before classes, \`className\` for layout only.
 - **Theme.** The active theme is \`${config.theme ?? DEFAULT_THEME}\` (see \`.ards/config.json\`). \`${DEFAULT_THEME}\` is the tokens \`shadcn init\` wrote into \`${config.mainCss}\`, recorded in \`${THEME_BASE_FILE}\`; they are never edited in place. A custom theme is a separate folder in \`src/themes/<name>/\`, connected with \`theme.mjs connect\`. Dark mode is the \`dark\` class on \`<html>\`.
 - [DESIGN.md](./DESIGN.md) — tokens and visual guidance; follow it.
-- **Contracts.** Design changes are made with \`/ards-design\`; each flow has one contract, \`.ards/contracts/<id>.md\`: the whole flow the change builds, as scenarios. Changes made one after another form a batch on one branch, one commit per contract, and go out as one pull request with \`/ards-pr\`. \`/ards-code-review\` walks every scenario of every contract on the wired screen.
+- **Contracts.** Design changes are made with \`/ards-design\`; each flow has one contract, \`.ards/contracts/<id>.md\`: the whole flow the change builds, as scenarios. Changes made one after another form a batch on one branch, one commit per contract, and go out as one pull request with \`/ards-pr\`; the next batch stacks on the open ones, so the app always shows every change. \`/ards-code-review\` walks every scenario of every contract on the wired screen.
 <!-- ards:end -->`;
 }
 

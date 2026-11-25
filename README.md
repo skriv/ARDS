@@ -27,7 +27,9 @@ If a change extends a flow that already has a contract, that contract is updated
 | Branch | one, `design/<batch>`, created by the first `/ards-design` of the batch from `baseBranch` |
 | Commits | one per contract: its code, sample data, contract and video together, saved locally when the designer approves the change |
 | Pull request | one, opened at the end by `/ards-pr` after checking all the changes together; the description lists every change and every `Integration` section. Then the batch is **closed** and the working copy goes back to `baseBranch` |
-| Next change | a new batch from an up-to-date `baseBranch` (`batch.mjs start <name>`): contracts already sent in a pull request never ride along. A contract still waiting in an open pull request is shown, not touched |
+| After the pull request | the working copy stays on the batch's branch, so the app keeps showing every change |
+| Next change | a new batch **stacked** on the newest open batch (`batch.mjs start <name>`): the app shows everything, the new batch and its pull request hold only the new changes. Contracts already sent in a pull request never ride along |
+| Stacked pull request | goes into the parent batch's branch while that is open; merge in order. After the parent is merged, `batch.mjs sync` merges `baseBranch` in and retargets the pull request |
 | Same flow again | the contract of that flow gets the next version, in a new commit |
 | One change fails review | `/ards-pr` moves it out (`batch.mjs split <id>`): a branch `design/<id>` with its commits, revert commits on the batch branch, the rest merges |
 
@@ -121,7 +123,7 @@ DESIGN.md                visual guide and token table, updated with the theme
 | `scripts/validate-contract.mjs [id]` | contract format: versioned title, sections, scenario table, Scope files |
 | `scripts/static-check.mjs [--phase design\|review]` | project-wide checks: shadcn/ui only, components not restyled outside the theme, standard tokens untouched, sample data, contract authors |
 | `scripts/review.mjs [id] [--all]` | the contracts and the project checks; the report `.ards/reports/review.md` with a verdict per contract and the table of scenarios that `/ards-code-review` walks in the browser. By default, the contracts changed on the branch |
-| `scripts/batch.mjs status` / `start <name>` / `pr-body` / `split <id> [--apply]` / `finish` | the design batch on this branch: contracts, commits, shared files, files outside every contract, whether it already went out, contracts waiting in other open pull requests; a new batch from an up-to-date base; the pull request title and description; moving one change to its own branch; back to the base branch after the pull request |
+| `scripts/batch.mjs status` / `start <name>` / `pr-body` / `split <id> [--apply]` / `finish` / `sync [--apply]` | the design batch on this branch: contracts, commits, shared files, files outside every contract, whether it already went out, contracts waiting in other open pull requests; a new batch stacked on the open ones; the pull request title, description and base; moving one change to its own branch; closing a batch after its pull request; catching up after a parent is merged |
 | `scripts/shadcn-kit.mjs setup` / `status` | shadcn/ui in the project: init (Radix), skill, MCP, base theme, `DESIGN.md`, rules |
 | `scripts/shadcn-update.mjs check [--diff]` / `apply <component …> [--all] [--cli]` | compares components with the registry, updates the approved ones, lists the affected contracts |
 | `scripts/theme.mjs status` / `connect` / `disconnect` | connects a custom theme |

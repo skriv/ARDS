@@ -144,6 +144,25 @@ export function git(root, args) {
   }
 }
 
+/**
+ * What a design batch is measured against. A batch stacked on an earlier, still open batch
+ * (`batch.mjs start` records it in git config as branch.<name>.ardsParent / ardsParentSha) is
+ * measured against that parent, so the parent's contracts are visible in the app but never
+ * part of this batch. When the parent branch is gone (merged and deleted), the recorded sha
+ * keeps that true. A branch with no record is measured against the base branch.
+ */
+export function batchParent(root, base = "main", branch = git(root, ["rev-parse", "--abbrev-ref", "HEAD"])) {
+  const parentBranch = branch ? git(root, ["config", "--get", `branch.${branch}.ardsParent`]) : null;
+  const parentSha = branch ? git(root, ["config", "--get", `branch.${branch}.ardsParentSha`]) : null;
+  const exists = (ref) => git(root, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]) !== null;
+  if (parentBranch) {
+    if (exists(`refs/heads/${parentBranch}`)) return { ref: parentBranch, branch: parentBranch, sha: parentSha, live: true };
+    if (exists(`refs/remotes/origin/${parentBranch}`)) return { ref: `origin/${parentBranch}`, branch: parentBranch, sha: parentSha, live: true };
+    if (parentSha && exists(parentSha)) return { ref: parentSha, branch: parentBranch, sha: parentSha, live: false };
+  }
+  return { ref: exists(`refs/heads/${base}`) ? base : `origin/${base}`, branch: null, sha: null, live: false };
+}
+
 function globToRegExp(glob) {
   let out = "";
   for (let i = 0; i < glob.length; i++) {
