@@ -1,0 +1,34 @@
+{
+  "ardsVersion": "0.1",
+  "packageManager": "pnpm",
+  "devCommand": "pnpm dev",
+  "devUrl": "http://localhost:5173",
+  "previewPath": "/ards.html",
+  "mainCss": "src/index.css",
+  "themePaths": [
+    "src/index.css",
+    "src/themes/**",
+    "DESIGN.md"
+  ],
+  "viewports": [
+    {
+      "name": "mobile",
+      "width": 375,
+      "height": 812
+    },
+    {
+      "name": "tablet",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "name": "desktop",
+      "width": 1280,
+      "height": 800
+    }
+  ],
+  "diffThreshold": 0.002,
+  "designers": [
+    "skriv80@gmail.com"
+  ]
+}

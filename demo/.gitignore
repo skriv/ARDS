@@ -1,0 +1,5 @@
+# ARDS local files
+.ards/local.json
+.ards/reports/
+.ards/recordings/
+.ards/tmp/
