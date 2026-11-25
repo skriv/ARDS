@@ -1,0 +1,11 @@
+{
+  "name": "ards",
+  "owner": { "name": "Newo.ai" },
+  "plugins": [
+    {
+      "name": "ards",
+      "source": "./",
+      "description": "Agentic Ready Design System: design changes with contracts, reviewed state by state."
+    }
+  ]
+}

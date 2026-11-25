@@ -1,0 +1,9 @@
+{
+  "name": "ards",
+  "displayName": "ARDS — Agentic Ready Design System",
+  "version": "0.1.0",
+  "description": "Lets a designer or PM change UI in an existing React project with HeroUI v3 components, writes a contract for every change, and reviews the developer's follow-up work against that contract.",
+  "author": { "name": "Newo.ai" },
+  "license": "Proprietary",
+  "keywords": ["design-system", "heroui", "contract", "code-review"]
+}
