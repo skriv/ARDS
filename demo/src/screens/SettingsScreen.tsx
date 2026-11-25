@@ -46,7 +46,7 @@ export function SettingsScreen() {
       </div>
 
       <div className="flex items-center gap-4">
-        <SaveButton />
+        <SaveButton onPress={handleSave} isPending={saving} isDisabled={businessName.trim() === ""} />
         {message && <span className="text-sm text-gray-700">{message}</span>}
       </div>
     </section>
