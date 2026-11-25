@@ -1,88 +1,69 @@
 #!/usr/bin/env node
-// Checks contracts against the schema plus the rules a schema cannot express.
-// Usage: node validate-contract.mjs [contract-id ...] [--require-baselines] [--json]
+// Checks contracts (.ards/contracts/<id>.md, one per pull request) against their layout:
+// title with version, intro, Scope, Integration, Acceptance scenarios, Verification.
+// Usage: node validate-contract.mjs [contract-id ...] [--json]
 import { existsSync } from "node:fs";
-import { basename, join } from "node:path";
-import { PLUGIN_ROOT, readJson, report, requireProjectRoot, selectContracts, validateSchema } from "./lib/common.mjs";
+import { join } from "node:path";
+import { contractId, parseContract, report, requireProjectRoot, selectContracts } from "./lib/common.mjs";
 
 const args = process.argv.slice(2);
 const asJson = args.includes("--json");
-const requireBaselines = args.includes("--require-baselines");
 const ids = args.filter((arg) => !arg.startsWith("--"));
 
 const root = requireProjectRoot();
-const schema = readJson(join(PLUGIN_ROOT, "schema", "contract.schema.json"));
 const files = selectContracts(root, ids);
 if (files.length === 0) {
   console.error("No contracts found in .ards/contracts/");
   process.exit(2);
 }
 
-const UI_REQUIRED = ["target", "component", "states", "ownership", "a11y", "responsive", "invariants"];
+const SECTIONS = ["Scope", "Integration", "Acceptance scenarios", "Verification"];
+const HEADER = ["ID", "Action or condition", "Expected observation"];
 const results = [];
 let allOk = true;
 
 for (const file of files) {
+  const id = contractId(file);
+  const rel = `.ards/contracts/${id}.md`;
   const checks = [];
-  const add = (id, ok, message) => checks.push({ id, status: ok ? "pass" : "fail", message });
-  let contract;
-  try {
-    contract = readJson(file);
-  } catch (error) {
-    add("json", false, `not valid JSON: ${error.message}`);
-    allOk = report(basename(file), checks, asJson) && allOk;
-    results.push({ file, checks });
-    continue;
+  const add = (check, ok, message, line) => checks.push({ id: check, status: ok ? "pass" : "fail", message, ...(line ? { file: rel, line } : {}) });
+  const contract = parseContract(file);
+
+  add("id", /^[a-z0-9][a-z0-9-]*$/.test(id), `the file name "${id}.md" must be kebab-case`);
+  add("title", contract.version !== null, contract.version !== null ? `${contract.name}, v${contract.version}` : `the first line must be "# <name> contract · v<N>", found "${contract.heading}"`);
+  add("intro", contract.intro.length > 0, "a paragraph under the title says what the flow is and what this version changed");
+  const missing = SECTIONS.filter((name) => !contract.sections.includes(name));
+  add("sections", missing.length === 0, missing.length ? `missing section(s): ${missing.map((name) => `## ${name}`).join(", ")}` : `${SECTIONS.join(", ")} are present`);
+  for (const name of SECTIONS) {
+    if (contract.sections.includes(name)) add(`section:${name}`, contract.sectionText(name).length > 0, `## ${name} must not be empty`);
   }
 
-  const schemaErrors = validateSchema(contract, schema);
-  add("schema", schemaErrors.length === 0, schemaErrors.length ? schemaErrors.join("; ") : "matches the contract schema");
-  add("id-matches-file", basename(file) === `${contract.id}.contract.json`, `file name must be ${contract.id}.contract.json`);
+  if (contract.sections.includes("Scope")) {
+    add("scope", contract.scope.length > 0, contract.scope.length ? `${contract.scope.length} file(s) in scope` : "## Scope lists the files the flow runs through, one `path` per bullet");
+    for (const path of contract.scope) add(`scope:${path}`, existsSync(join(root, path)), `${path} must exist`);
+  }
 
-  if (contract.kind === "theme") {
-    add("theme-section", Boolean(contract.theme), "a theme contract needs the \"theme\" section");
-    for (const themeFile of contract.theme?.files ?? []) {
-      add("theme-file-exists", existsSync(join(root, themeFile)), `theme file ${themeFile}`);
+  if (contract.sections.includes("Acceptance scenarios")) {
+    const headerOk = contract.header.length === 3 && HEADER.every((cell, i) => contract.header[i] === cell);
+    add("scenario-table", headerOk, headerOk ? "table columns: ID | Action or condition | Expected observation" : `the scenario table must have the columns ${HEADER.join(" | ")}`);
+    add("scenarios", contract.scenarios.length > 0, contract.scenarios.length ? `${contract.scenarios.length} scenario(s)` : "at least one scenario is required");
+    const seen = new Set();
+    for (const scenario of contract.scenarios) {
+      const problems = [];
+      if (!/^[A-Z]{1,3}\d{2,}$/.test(scenario.id)) problems.push(`ID "${scenario.id}" must be a short prefix and two digits, e.g. S01`);
+      if (seen.has(scenario.id)) problems.push(`ID ${scenario.id} is used twice`);
+      if (!scenario.action || !scenario.expected) problems.push("action and expected observation must both be filled in");
+      if (scenario.extra) problems.push("a row has more than three cells (escape a | inside text as \\|)");
+      seen.add(scenario.id);
+      if (problems.length) add(`scenario:${scenario.id || "?"}`, false, problems.join("; "), scenario.line);
     }
-  } else {
-    const missing = UI_REQUIRED.filter((key) => !(key in contract));
-    add("ui-sections", missing.length === 0, missing.length ? `missing section(s): ${missing.join(", ")}` : "all UI sections present");
-
-    if (missing.length === 0) {
-      add("target-file-exists", existsSync(join(root, contract.target.file)), `target file ${contract.target.file}`);
-      add("anchor-is-id", contract.target.anchor === contract.id, "target.anchor must equal the contract id");
-
-      const names = contract.states.map((state) => state.name);
-      add("state-names-unique", new Set(names).size === names.length, "state names must be unique");
-      add("default-state", names.includes("default"), "a state named \"default\" is required");
-      for (const state of contract.states) {
-        if (state.via === "interaction") {
-          add(`state-${state.name}`, Boolean(state.interaction), `interaction state "${state.name}" needs "interaction"`);
-          const from = state.from ?? "default";
-          add(`state-${state.name}-from`, names.includes(from), `"${state.name}" starts from state "${from}", which must exist`);
-        } else {
-          add(`state-${state.name}`, state.props !== undefined, `props state "${state.name}" needs "props" (use {} for none)`);
-        }
-      }
-
-      const preview = join(root, ".ards", "previews", `${contract.id}.preview.tsx`);
-      add("preview-exists", existsSync(preview), `.ards/previews/${contract.id}.preview.tsx`);
-
-      if (requireBaselines) {
-        const absent = [];
-        for (const state of contract.states) {
-          for (const viewport of contract.responsive.viewports) {
-            const shot = join(".ards", "baselines", contract.id, `${state.name}@${viewport.name}.png`);
-            if (!existsSync(join(root, shot))) absent.push(shot);
-          }
-        }
-        add("baselines", absent.length === 0, absent.length ? `missing baseline(s): ${absent.join(", ")}` : "a baseline exists for every state and viewport");
-      }
+    for (const ref of new Set([...contract.intro.matchAll(/\b([A-Z]{1,3}\d{2,})\b/g)].map((match) => match[1]))) {
+      add(`intro-ref:${ref}`, seen.has(ref), `the intro names ${ref}, which must be a scenario in the table`);
     }
   }
 
-  allOk = report(`${contract.id} — ${contract.title}`, checks, asJson) && allOk;
-  results.push({ file, id: contract.id, checks });
+  allOk = report(`${id} — ${contract.name ?? "contract"}`, checks, asJson) && allOk;
+  results.push({ file: rel, id, checks });
 }
 
 if (asJson) console.log(JSON.stringify({ ok: allOk, results }, null, 2));

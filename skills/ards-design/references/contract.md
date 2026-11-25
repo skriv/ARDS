@@ -1,63 +1,58 @@
-# The ARDS contract
+# The contract
 
-A contract is one JSON file, `.ards/contracts/<id>.contract.json`, written by `/ards-design` and checked by `/ards-code-review`. The schema is `schema/contract.schema.json` in the plugin root; `scripts/validate-contract.mjs` adds the rules a schema cannot express.
+Every design pull request carries **one contract**: `.ards/contracts/<id>.md`. It describes the whole flow the designer or PM built, end to end, in plain words: what a person does and what they must see. Components affect each other — a new button opens a drawer, a choice in the drawer changes the filter, the filter changes the list — so the contract follows that whole cycle, not one element and not one state at a time.
 
-## Fields
+After the developer wires the business logic, `/ards-code-review` walks every scenario of the contract on the real, wired screen. That walk is the check.
 
-| Field | Meaning |
-| --- | --- |
-| `ardsVersion` | Always `"0.1"`. |
-| `id` | kebab-case; equals the file name and `target.anchor`. |
-| `title`, `summary` | Plain words: what changed. `summary` goes into the pull request. |
-| `kind` | `replace`, `new-component`, `new-screen`, `modify`, or `theme`. |
-| `createdAt`, `createdBy`, `baseCommit`, `herouiVersion` | Date, git name and email of the designer, commit the change started from, installed HeroUI version. |
-| `target.file` | File that holds the element with `data-ards-id`. |
-| `target.export` | Name of the presentational component, when the element lives in one. |
-| `target.usedIn` | Screens that render `target.export`. Developer slots are checked there. |
-| `target.route` | Where the element can be seen in the running app, e.g. `#/settings` or `settings`. |
-| `component` | `name` and `import` of the HeroUI component; `lockedProps` (literal values that must stay); optional `className` (the only class string allowed) and `children` (a fixed text label). |
-| `before` | What was there: a description and, if useful, the old snippet with its wiring. |
-| `states` | Every state the designer approved. See below. |
-| `ownership.locked` | Human-readable list of what the developer must not change. |
-| `ownership.open` | Developer slots: `prop`, `kind` (`handler`, `binding`, `data`), `description`, `required`. |
-| `a11y` | `role`, accessible `name`, `keyboard` keys, `focusVisible`. |
-| `responsive.viewports` | Name, width, height. Default: mobile 375×812, tablet 768×1024, desktop 1280×800. |
-| `invariants` | Rules that keep HeroUI intact; normally all five. |
-| `theme` | Only for `kind: "theme"`: `files`, `changes`, `affectedContracts`. |
+## Layout
 
-## States
+```markdown
+# <Flow name> contract · v<N>
 
-- `via: "props"` — reached by props; needs `props` (use `{}` for the default) and an entry of the same name in the preview file.
-- `via: "interaction"` — reached by the pointer or keyboard from another state (`from`, default `"default"`); `interaction` is `hover`, `focus-visible` or `pressed`.
-- `expect.attributes` — attributes the element must carry in that state. Take the names from the component's docs page. For Button in HeroUI 3.2: `data-hovered="true"`, `data-pressed="true"`, `data-focus-visible="true"`, `data-pending="true"`, and `disabled=""` when disabled.
-- `expect.text` — the visible text in that state.
-- A state named `default` is required. Include every interaction state the component has and every data state the screen can reach (pending, disabled, error, empty, selected).
+<One paragraph: what the user does in this flow. Then what this version changed, naming
+the scenarios it touched, e.g. "In v3, a failed save keeps the entered values (S06).">
 
-## Invariants
+## Scope
 
-| Name | Enforced as |
-| --- | --- |
-| `heroui-import-only` | The element's component is imported from `component.import`. |
-| `no-inline-style` | No `style` attribute on the element. |
-| `no-class-override` | `className` is absent, or exactly `component.className`. |
-| `no-hardcoded-values` | No hex colours, colour functions or `!important` in the component file; no arbitrary or important Tailwind classes. |
-| `no-bem-override-outside-theme` | The component's BEM class (`.button…`) is not restyled in CSS outside `themePaths`. |
+- `src/screens/AgentsScreen.tsx`
+- `src/components/AgentFilters.tsx`
+- `src/components/AgentFiltersDrawer.tsx`
 
-## Preview file
+## Integration
 
-```tsx
-// .ards/previews/<id>.preview.tsx
-import { SaveButton } from "../../src/components/SaveButton";
+<Everything the developer must wire, with nothing left to guess: each call or endpoint with
+its exact signature and payload, what resolves and what rejects, which errors the user sees
+and how; each sample file (`<Name>.sample.ts`) and the real data that replaces it; local
+state that must survive (a filter kept in the URL, say).>
 
-export const states = {
-  default: <SaveButton />,
-  pending: <SaveButton isPending />,
-  disabled: <SaveButton isDisabled />,
-};
+## Acceptance scenarios
+
+| ID | Action or condition | Expected observation |
+| --- | --- | --- |
+| S01 | Open Agents. | … |
+| S02 | … | … |
+
+## Verification
+
+<How to run the scenarios on the wired screen: where to control slow and failed responses
+(at the HTTP boundary, or by making the adapter reject), what else to check after a
+success (that the record was saved, that the URL changed).>
 ```
 
-It must import the real component, so that the review renders the developer's code and not a copy.
+## Rules
 
-## Who may change what
+- **One per pull request.** The id is kebab-case and names the flow (`agents-filters`, `settings-save`). If the pull request extends a flow that already has a contract, update that contract to the next version instead of starting a second one, so the review still walks the whole flow, old scenarios included.
+- **Title.** `# <name> contract · v<N>`. Start at `v1`. The first paragraph says what this version changed, with scenario IDs in parentheses.
+- **Scope.** One bullet per source file the flow runs through, as `` `path` ``: screens, components, sample files. Every path must exist. It tells the reviewer where to look and tells `/ards-update` which contracts a HeroUI release touches.
+- **Integration.** Name every call (`send({ email, user, message }): Promise<void>`), what is trimmed or optional, when it resolves, every way it fails, and the error the user sees. A retry is a new attempt. List each sample file and what replaces it.
+- **Scenarios follow the flow, in order.** One row per observable step: the first open, every path through the flow (the button → the drawer opens → a choice → the filter and the list change), validation, keyboard use, pending, success, every failure, retry, and the effect on the other components the change touches. The ID is a short prefix and two digits (`F01`, `S12`), unique in the file; keep IDs stable across versions and never reuse a removed one.
+- **Observations are things one can see or hear:** exact visible text in quotes, what opens or closes, which items a list shows, focus, what is disabled or read-only, how many requests were sent, what an assistive technology announces. Not implementation details.
+- **Write only what is true** for the design in this pull request. If a scenario cannot be triggered yet (no way to make the server fail), keep it and say in Verification how to force it.
 
-Contracts, previews, baselines, the theme files and `.ards/theme.lock.json` are changed only by people listed in `designers` in `.ards/config.json`. The review fails when a commit by anyone else touches them, or when a developer has uncommitted edits to them.
+## Who may change it
+
+Contracts are changed only by people listed in `designers` in `.ards/config.json`. The review fails when a commit by anyone else touches one, or when a developer has uncommitted edits to one; a hook stops a developer's agent from editing them.
+
+## Example
+
+`feedback-flow.md` at the root of the ARDS repository is a complete example: a feedback form with validation, pending, success, failure, retry, a rating, a user picker and a secondary button, in thirteen scenarios. The demo's `.ards/contracts/settings-save.md` is a smaller one.

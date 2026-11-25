@@ -1,58 +1,89 @@
 ---
 name: ards-design
-description: Designer / PM workflow of ARDS — change UI in the project with HeroUI v3 components (replace a hand-written element, add a component or a screen, restyle, change the theme) and write the design contract, state preview and baseline screenshots that the developer's work is later reviewed against. Use for requests like "replace this button with a HeroUI component", "замени кнопку на компонент из HeroUI", "сделай новый экран", "поменяй акцентный цвет", "/ards-design".
+description: Designer / PM workflow of ARDS — make any UI change in the project with HeroUI v3 components, from one element to a whole screen (replace or restyle an element, build a widget or a new component, update an existing component such as filters, add menu items, build a new screen, change the theme), with static sample data instead of business logic, and write the one contract of the pull request — the whole flow as scenarios — that the developer's work is later reviewed against. Use for requests like "replace this button with a HeroUI component", "замени кнопку на компонент из HeroUI", "собери виджет статистики", "обнови фильтры", "добавь пункт меню", "сделай новый экран", "поменяй акцентный цвет", "/ards-design".
 ---
 
 # Design a change and write its contract
 
-You are working for a designer or PM. They describe a visual change in plain words; you make it in code, and you leave behind a contract that tells the developer exactly what was changed, what is locked, and what they must wire. Speak to the user in their language, without code jargon.
+You are working for a designer or PM. They describe a change in plain words — anything from one button to a whole new screen — and you build it in code with static sample data, and leave behind one contract that tells the developer the whole flow they must make work and everything they must wire. Speak to the user in their language, without code jargon.
 
-`<ARDS>` is the plugin root: two levels above this file. Run scripts from the project root. If `.ards/config.json` is missing, run `/ards-init` first. If `.ards/local.json` says `developer`, stop: design changes and theme changes are made by a designer.
+`<ARDS>` is the plugin root: two levels above this file. Run scripts from the project root. If `.ards/config.json` is missing, run `/ards-init` first. If `.ards/local.json` says `developer`, stop: design changes and their contracts are made by a designer.
 
-Read [references/contract.md](references/contract.md) before writing a contract.
+Read [references/contract.md](references/contract.md) before writing the contract. A pull request has **one contract**, `.ards/contracts/<id>.md`, covering the whole flow the change builds — components affect each other (a button opens a drawer, the drawer changes the filter), so the contract follows the full cycle, never one element or one state.
 
 ## Rules of the role
 
-- Change presentation only: markup, HeroUI components, classes, theme. Do not write or rewire business logic, API calls, stores or routing. Existing handlers stay in the screen file untouched; list what must be connected as developer slots.
-- Use HeroUI v3 as documented for the **installed** version: read `node_modules/@heroui/react/docs/llms.txt`, then the component page under `docs/components/`. Use the `heroui-react` MCP tools or skill for source and styles. Never rely on HeroUI v2 knowledge.
-- Follow `DESIGN.md`. Use semantic tokens and HeroUI props; no inline styles, hex colours, arbitrary Tailwind values or `!important` on a HeroUI component.
-- One contract per element or component. The contract id is kebab-case and is also the `data-ards-id` on the element.
+- **Design system only — always.** Every UI element comes from HeroUI; the exact rule is in the ARDS block of the project's `CLAUDE.md` and is enforced by the `design-system-only` check in `static-check.mjs`. It is not limited to the element the user asked about: **when you touch a screen, convert the whole screen**, including its headings, text and surrounding controls, and everything the screen renders. Never hand back a screen that mixes HeroUI with hand-written elements. The check must pass before you show the result. When a converted file was listed under `legacy` in `.ards/config.json`, remove it from the list.
+- If HeroUI has no component for something, compose it from HeroUI components; if that is impossible, stop and tell the user rather than hand-rolling it.
 
-## Steps for a UI change
+- **Build the interface, not the logic.** Markup, HeroUI components, layout, text, local UI state (an open dialog, a selected tab, a filled field) and navigation entries are yours. Business logic is the developer's: no API calls, stores, data fetching, persistence, permissions or route guards. Existing handlers stay in the screen file; everything the developer must wire goes into the contract's `## Integration`.
+- **Static data stands in for the backend.** Whatever a real screen would load (a list of agents, call statistics, filter options, the current user) is shown with realistic sample data in a file next to the screen or component, `<Name>.sample.ts`, and passed in through props — never fetched. Each sample file is listed in the contract's `## Integration` with the real data that replaces it. Cover the cases the designer cares about with sample variants too: empty, one item, many, a long name.
+- **Navigation is presentation.** Adding a screen, a tab or a menu item is allowed the same way the existing ones are declared (the same router file, nav config or tab list). Anything beyond that — guards, redirects, permissions, data loaders — is the developer's, listed in `## Integration`.
+- **Work from the local HeroUI kit** in `.ards/heroui/`, which matches the installed version. Before the first change in a session run `node <ARDS>/scripts/heroui-kit.mjs status`; if it is missing or stale, run `heroui-kit.mjs sync` (no `--latest`: upgrading HeroUI is a separate decision, see below). Read `.ards/heroui/docs/llms.txt`, then the component page; use `.ards/heroui/components.json` to find a component's docs, source, style file and BEM classes; read tokens from `.ards/heroui/tokens.json`. The `heroui-react` and `heroui-theming` skills in `.claude/skills/` are HeroUI's own guidance; prefer the local kit over anything they would fetch from the network. Never rely on HeroUI v2 knowledge.
+- Follow `DESIGN.md`. Use semantic tokens and HeroUI props.
+- **One contract per pull request, whatever its size.** One button or a whole screen, the contract describes the full flow the change creates, including its effect on components it did not create (a new drawer that changes an existing filter and list).
 
-1. **Find the element** the user means. If two candidates fit, show both and ask. Work on a new branch `design/<id>` (ask before creating it).
-2. **Choose the component and its props** from the docs. Say in one sentence what you chose and why.
-3. **Make the change.**
-   - If the element has states driven by data (pending, disabled, error, empty, selected), put it in a small presentational component in `src/components/` whose props are those states plus the handlers. The screen keeps its logic and renders the new component.
-   - Put `data-ards-id="<id>"` on the HeroUI element.
-   - Leave developer slots unwired in the screen (`<SaveButton />`), unless the user asks you to keep the existing wiring.
-4. **Write the preview** `.ards/previews/<id>.preview.tsx`: import the real component and export `states`, one entry per props state.
-5. **Write the contract** `.ards/contracts/<id>.contract.json` (see the reference). Take `createdBy` from `git config user.name` / `user.email`, `baseCommit` from `git rev-parse --short HEAD`, `herouiVersion` from `node_modules/@heroui/react/package.json`.
-6. **Check it.**
+## What a designer can ask for
+
+Any UI change. Size the work to the request; the steps are the same for all of them, and there is always one contract, covering the whole flow.
+
+| Request | What you build | What the contract's scenarios cover |
+| --- | --- | --- |
+| Replace or restyle one element ("make Save a HeroUI button") | The element in place, on HeroUI, keeping its wiring | The flow around it: using it, what it triggers, success and failure |
+| Update an existing component ("update the filters", "add a status filter") | The changed component with its new states and handlers | Every way through the component and how the list, counts or other parts of the screen react |
+| Build a widget ("a call statistics card", "a recent calls list") | A presentational component in `src/components/` composed only of HeroUI, fed by sample data through props | The widget with each data case (empty, one, many), its actions and their effect on the screen |
+| Build a new component the design system lacks ("a time-slot picker") | A reusable component composed of HeroUI parts; if HeroUI cannot express it, stop and say so | Its behaviour where it is used: keyboard, selection, limits, what it changes |
+| Add menu items or tabs | The entries, declared like the existing ones, and the destination | Reaching the destination by pointer and keyboard, what is selected, going back |
+| Build a new screen ("an Analytics screen") | The screen file, its navigation entry, its widgets and sample data, all on HeroUI | The screen from first open through every action, across its widgets |
+| Change the theme | See "Theme changes" below | Every screen still reads and works in the new theme |
+
+One request may combine several rows ("add a Filters button that opens a drawer, and the drawer's choices change the agents list"). It is still one change: one branch, one pull request, one contract that walks the button → drawer → filter → list cycle.
+
+## Steps
+
+1. **Understand the request and plan it.** Find the screens and components involved; if two candidates fit, show both and ask. Trace what the change affects beyond what it creates: what each new control opens, changes or refreshes. For anything bigger than one element, tell the designer the plan in plain words before building: what will appear where, which sample data it shows, how it affects the rest of the screen, and what the developer will have to wire. Build after they agree. Work on a new branch `design/<id>` (ask before creating it).
+2. **Choose the components and their props** from the docs. Say in one sentence per part what you chose and why. Reuse a component the project already has when it fits.
+3. **Build it.**
+   - Every part with data-driven states (pending, disabled, error, empty, selected) or handlers lives in a presentational component in `src/components/` whose props are those states, the data and the handlers. The screen keeps its logic, or for a new screen its sample data and local UI state, and renders the components.
+   - Put sample data in `<Name>.sample.ts` and pass it through props (see the rules above). Local UI state (open, selected, typed) is fine and makes the flow work end to end; anything that needs the backend is the developer's.
+   - When you replace something already wired, carry the wiring over one to one (the same handler, the same state) so the screen keeps working.
+4. **Write the contract** `.ards/contracts/<id>.md` (see [references/contract.md](references/contract.md)). Read the code you built first, so every scenario matches what the screen really does. Walk the flow in order and write a scenario for each step, including the effect on the components the change did not create. List every file in `## Scope`, and in `## Integration` every call and every sample file the developer must replace. If the change extends a flow that already has a contract, update that one to the next version instead.
+5. **Check it.**
    - `node <ARDS>/scripts/validate-contract.mjs <id>`
-   - `node <ARDS>/scripts/static-check.mjs <id> --phase design` — developer slots show as SKIP; anything FAIL is yours to fix.
+   - `node <ARDS>/scripts/static-check.mjs --phase design` — sample data shows as SKIP; anything FAIL is yours to fix.
    - The project's build.
-7. **Save baselines:** `node <ARDS>/scripts/render-states.mjs <id> --update`. It renders every state at every viewport and saves `.ards/baselines/<id>/<state>@<viewport>.png`.
-8. **Show the designer.** Open a few baseline images (default, one interaction state, each data state) and the page `<devUrl>/ards.html?contract=<id>`. Report any accessibility finding the run printed (for example a contrast failure) and let the designer decide. Change and repeat from step 3 until they approve.
-9. **Commit and open the pull request** — only when the user says so. The description comes from the contract:
-   - What changed (summary, before → after, baseline images).
-   - What is locked.
-   - What the developer must wire: each `ownership.open` slot with its description.
-   - "Run `/ards-code-review` after wiring."
+6. **Walk the scenarios yourself** in the running app with `agent-browser`, in order, as `/ards-code-review` will. Every scenario that can run on sample data must pass now; fix the build or the contract until it does. Scenarios that need the real backend (a saved record, a server error) are for after wiring: say which.
+7. **Show the designer** the changed screens in the running app and the contract, scenario by scenario. Report any accessibility problem you saw (for example low contrast or a missing label) and let the designer decide. Change and repeat from step 3 until they approve.
+8. **Commit and open the pull request** — only when the user says so. The pull request carries three things:
+   - **The changed code with static data:** components, screens, navigation entries and sample files, so the flow runs before any business logic is wired.
+   - **The contract** `.ards/contracts/<id>.md`: the developer's work is checked against it after the logic is wired.
+   - **The video** `.ards/recordings/<id>.mp4`, if one was recorded in this session (`/ards-record`). Commit it with the rest; it is not optional when it exists.
 
-## Theme changes (designer only)
+   The description starts from the contract: its name and version, what this version changed, a link to the file and to the video when there is one, then its `## Integration` section — what the developer must wire, sample data first. End with "Run `/ards-code-review` after wiring: it walks every scenario of the contract on the wired screen."
 
-The theme is every file matched by `themePaths` in `.ards/config.json`. Only this skill may change it.
+## Theme changes
 
-1. Make the smallest change that does the job, in this order: theme token (`--accent`, `--radius`) → one component's variable → the component's BEM class in `@layer components` → a new modifier class → a new named theme in `src/themes/<name>/`. Read token and class names from the installed version (`heroui-theming` skill or the `get_theme_variables` MCP tool); define light and dark; keep focus rings and reduced-motion behaviour.
+The theme is every file matched by `themePaths` in `.ards/config.json`.
+
+**The default is the standard HeroUI theme** (`"theme": "heroui-default"` in `.ards/config.json`): no token overrides, no restyled component classes. Every new project and every new screen or component starts on it. Leave it unless the user explicitly asks for a different theme or a specific token change — a request like "make it look nicer" or "match our brand" is not explicit enough; ask what should change. Even a single token change is a custom theme: it goes in a theme folder and is connected with `theme.mjs`, so the standard theme itself is never edited.
+
+1. **A custom theme is a separate thing, connected separately.** It lives in its own folder, `src/themes/<name>/` (`index.css`, `variables.css`, `components/`, as in `.ards/heroui/docs/guides/theming-for-agents.md`), never as overrides in the main CSS.
+   - The user brings a ready theme folder: `node <ARDS>/scripts/theme.mjs connect <name> --from <folder>`.
+   - The user asks for a new look: create `src/themes/<name>/` first — start from `.ards/heroui/themes/default/variables.css` for the token names, define light (`[data-theme="<name>-light"]`) and dark (`[data-theme="<name>-dark"]`), keep focus rings and reduced-motion behaviour, restyle a component only in `components/<component>.css` using the BEM classes from `components.json` — then `node <ARDS>/scripts/theme.mjs connect <name>`.
+   - Back to the standard theme: `node <ARDS>/scripts/theme.mjs disconnect`.
+   - `node <ARDS>/scripts/theme.mjs status` shows the active theme. The script adds or removes the one import line, sets `data-theme` on `<html>`, and records the theme in `.ards/config.json`.
 2. Update `DESIGN.md` so it matches the CSS. The CSS is the source of truth.
-3. Write a contract with `"kind": "theme"` listing each change (`level`, `name`, `mode`, `from`, `to`) and `affectedContracts`.
-4. Refresh the baselines of every contract: `node <ARDS>/scripts/render-states.mjs --update`, and show the designer what changed.
-5. `node <ARDS>/scripts/theme-lock.mjs --update`.
-6. Validate, then commit on the user's word.
+3. Write the pull request's contract: what changed in the theme (each token or component style, old and new value) in the first paragraph and `## Integration`, the theme files in `## Scope`, and scenarios that open every screen and check it still reads and works (text, focus, states, light and dark).
+4. Run `node <ARDS>/scripts/review.mjs`, walk the scenarios, and show the result.
+5. Validate, then commit on the user's word.
+
+## Upgrading HeroUI
+
+Use `/ards-update`: it checks for a new release, updates the packages and the whole local kit in one step, reports which components and contracts are touched, and walks their scenarios again. Do not run `heroui-kit.mjs sync --latest` by hand in the middle of design work.
 
 ## When something does not fit
 
-- The request needs logic (a new API call, new data): make the visual part, describe the missing logic as a developer slot, and say so.
+- The request needs logic (a new API call, new data, saving, permissions): build the interface with sample data, describe the missing logic in the contract's `## Integration`, and say so.
+- The request is a product decision, not a design one (who may see a screen, what a filter really queries): build what can be seen, and list the open question for the developer and the PM in the pull request.
 - HeroUI has no fitting component: say so and propose the closest composition; do not hand-roll a look-alike.
 - The stack blocks it (React < 19, Tailwind < 4): stop and explain.

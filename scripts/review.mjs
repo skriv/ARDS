@@ -1,22 +1,29 @@
 #!/usr/bin/env node
-// The whole ARDS review in one run: contract validity, static check, render check.
-// Usage: node review.mjs [contract-id ...] [--static-only] [--json]
-// Writes .ards/reports/review.md and exits 0 only when everything passed.
+// The script part of the ARDS review: the contract's layout and the project-wide checks.
+// It then lists every scenario of the contract; /ards-code-review walks them on the wired
+// screen and records the result of each one in the report.
+// Usage: node review.mjs [contract-id ...] [--all] [--json]
+//   default   the contracts this branch adds or changes (compared with baseBranch, "main")
+//   --all     every contract in .ards/contracts/
+// Writes .ards/reports/review.md and exits 0 only when every script check passed.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { git, requireProjectRoot } from "./lib/common.mjs";
+import { changedContracts, contractId, git, listContracts, loadConfig, parseContract, requireProjectRoot, selectContracts } from "./lib/common.mjs";
 
 const args = process.argv.slice(2);
 const asJson = args.includes("--json");
-const staticOnly = args.includes("--static-only");
 const ids = args.filter((arg) => !arg.startsWith("--"));
 const here = dirname(fileURLToPath(import.meta.url));
 const root = requireProjectRoot();
+const config = loadConfig(root);
+
+const contracts = ids.length ? selectContracts(root, ids) : args.includes("--all") ? listContracts(root) : changedContracts(root, config.baseBranch ?? "main");
+const contractIds = contracts.map(contractId);
 
 function run(script, extra) {
-  const result = spawnSync(process.execPath, [join(here, script), ...ids, ...extra, "--json"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const result = spawnSync(process.execPath, [join(here, script), ...extra, "--json"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   try {
     return JSON.parse(result.stdout);
   } catch {
@@ -24,21 +31,21 @@ function run(script, extra) {
   }
 }
 
+const noContract = { ok: false, results: [{ id: "contract", checks: [{ id: "contract", status: "fail", message: "no contract in .ards/contracts/; every design pull request carries one (/ards-design)" }] }] };
 const stages = [
-  ["Contract", run("validate-contract.mjs", ["--require-baselines"])],
-  ["Code against contract", run("static-check.mjs", ["--phase", "review"])],
+  ["Contract", contracts.length ? run("validate-contract.mjs", contractIds) : noContract],
+  ["Project checks", run("static-check.mjs", ["--phase", "review"])],
 ];
-if (!staticOnly) stages.push(["States in the browser", run("render-states.mjs", [])]);
 
 const ok = stages.every(([, stage]) => stage.ok);
 const count = (status) => stages.flatMap(([, stage]) => stage.results.flatMap((result) => result.checks)).filter((check) => check.status === status).length;
 
 const lines = [];
-lines.push(`# ARDS code review — ${ok ? "PASS" : "FAIL"}`);
+lines.push(`# ARDS code review — ${ok ? "scripts PASS, scenarios TO CHECK" : "FAIL"}`);
 lines.push("");
-lines.push(`Branch \`${git(root, ["rev-parse", "--abbrev-ref", "HEAD"]) ?? "?"}\` at \`${git(root, ["rev-parse", "--short", "HEAD"]) ?? "?"}\`${git(root, ["status", "--porcelain"]) ? " (with uncommitted changes)" : ""}. ${count("pass")} passed, ${count("fail")} failed, ${count("warn")} warnings.`);
+lines.push(`Branch \`${git(root, ["rev-parse", "--abbrev-ref", "HEAD"]) ?? "?"}\` at \`${git(root, ["rev-parse", "--short", "HEAD"]) ?? "?"}\`${git(root, ["status", "--porcelain"]) ? " (with uncommitted changes)" : ""}. Contract(s): ${contractIds.map((id) => `\`${id}\``).join(", ") || "none"}. ${count("pass")} script checks passed, ${count("fail")} failed, ${count("warn")} warnings.`);
 lines.push("");
-lines.push(ok ? "Every contract holds. This is a recommendation; a person decides on the merge." : "Do not merge yet: the items marked FAIL break a design contract.");
+lines.push(ok ? "The script checks pass. The verdict depends on the scenarios below: every one must pass on the wired screen; then a person decides on the merge." : "Do not merge yet: the items marked FAIL break the contract or the project rules.");
 for (const [title, stage] of stages) {
   lines.push("", `## ${title} — ${stage.ok ? "PASS" : "FAIL"}`);
   for (const result of stage.results) {
@@ -48,17 +55,25 @@ for (const [title, stage] of stages) {
     if (failed.length + warned.length > 0) {
       lines.push("", "| Result | Check | What is wrong | Where |", "| --- | --- | --- | --- |");
       for (const check of [...failed, ...warned]) {
-        const where = check.file ? `${check.file}${check.line ? `:${check.line}` : ""}` : (check.diff ?? "");
+        const where = check.file ? `${check.file}${check.line ? `:${check.line}` : ""}` : "";
         lines.push(`| ${check.status.toUpperCase()} | ${check.id} | ${check.message.replaceAll("|", "\\|")} | ${where} |`);
       }
     }
   }
 }
+
+lines.push("", "## Scenarios — TO CHECK", "", "Run each scenario on the wired screen, as the contract's Verification section says, in order: they form one flow. Replace TO CHECK with PASS, FAIL or SKIPPED and write what was seen.");
+for (const file of contracts) {
+  const contract = parseContract(file);
+  lines.push("", `### ${contract.name ?? contractId(file)} · v${contract.version ?? "?"} (\`.ards/contracts/${contractId(file)}.md\`)`, "", "| Result | ID | Action or condition | Expected observation | Seen |", "| --- | --- | --- | --- | --- |");
+  for (const scenario of contract.scenarios) lines.push(`| TO CHECK | ${scenario.id} | ${scenario.action} | ${scenario.expected} | |`);
+}
+
 const reportFile = join(root, ".ards", "reports", "review.md");
 mkdirSync(dirname(reportFile), { recursive: true });
 writeFileSync(reportFile, `${lines.join("\n")}\n`);
 
-if (asJson) console.log(JSON.stringify({ ok, report: ".ards/reports/review.md", stages: Object.fromEntries(stages) }, null, 2));
+if (asJson) console.log(JSON.stringify({ ok, contracts: contractIds, report: ".ards/reports/review.md", stages: Object.fromEntries(stages) }, null, 2));
 else {
   console.log(lines.join("\n"));
   console.log(`\nReport saved to .ards/reports/review.md`);

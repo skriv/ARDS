@@ -3,32 +3,22 @@
   "packageManager": "pnpm",
   "devCommand": "pnpm dev",
   "devUrl": "http://localhost:5199",
-  "previewPath": "/ards.html",
   "mainCss": "src/index.css",
+  "designers": [
+    "skriv80@gmail.com"
+  ],
+  "theme": "heroui-default",
   "themePaths": [
     "src/index.css",
     "src/themes/**",
-    "DESIGN.md"
+    "DESIGN.md",
+    "index.html"
   ],
-  "viewports": [
-    {
-      "name": "mobile",
-      "width": 375,
-      "height": 812
-    },
-    {
-      "name": "tablet",
-      "width": 768,
-      "height": 1024
-    },
-    {
-      "name": "desktop",
-      "width": 1280,
-      "height": 800
-    }
+  "sourceGlobs": [
+    "src/**/*.tsx",
+    "src/**/*.jsx"
   ],
-  "diffThreshold": 0.002,
-  "designers": [
-    "skriv80@gmail.com"
-  ]
+  "allowedImports": [],
+  "legacy": [],
+  "baseBranch": "main"
 }

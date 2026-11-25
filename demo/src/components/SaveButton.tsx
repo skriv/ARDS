@@ -11,7 +11,7 @@ type SaveButtonProps = {
 
 export function SaveButton({ onPress, isPending, isDisabled }: SaveButtonProps) {
   return (
-    <Button data-ards-id="settings-save-button" variant="primary" size="md" onPress={onPress} isPending={isPending} isDisabled={isDisabled}>
+    <Button variant="primary" size="md" onPress={onPress} isPending={isPending} isDisabled={isDisabled}>
       {({ isPending: pending }) => (
         <>
           {pending ? <Spinner color="current" size="sm" /> : null}

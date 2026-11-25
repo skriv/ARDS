@@ -1,5 +1,4 @@
 // Shared helpers for the ARDS scripts. No dependencies beyond Node 22.
-import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -44,21 +43,32 @@ export function loadRole(root) {
   }
 }
 
+/** The version of a package installed in the project, or null. */
+export function installedVersion(root, name = "@heroui/react") {
+  try {
+    return readJson(join(root, "node_modules", name, "package.json")).version;
+  } catch {
+    return null;
+  }
+}
+
+/** Contracts: one Markdown file per pull request, .ards/contracts/<id>.md. */
 export function listContracts(root) {
   const dir = join(root, ".ards", "contracts");
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((name) => name.endsWith(".contract.json"))
+    .filter((name) => name.endsWith(".md"))
     .sort()
     .map((name) => join(dir, name));
 }
 
+export const contractId = (file) => file.split(sep).pop().replace(/\.md$/, "");
+
 /** Contracts to work on: the ids given on the command line, or all of them. */
-export function selectContracts(root, ids) {
-  const all = listContracts(root);
-  if (ids.length === 0) return all;
+export function selectContracts(root, ids = []) {
+  if (ids.length === 0) return listContracts(root);
   return ids.map((id) => {
-    const file = join(root, ".ards", "contracts", `${id}.contract.json`);
+    const file = join(root, ".ards", "contracts", `${id}.md`);
     if (!existsSync(file)) {
       console.error(`No contract with id "${id}" in .ards/contracts/`);
       process.exit(2);
@@ -67,7 +77,63 @@ export function selectContracts(root, ids) {
   });
 }
 
-export const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+/**
+ * Contracts this branch adds or changes compared with its base (committed, staged,
+ * unstaged or new). Falls back to every contract when git cannot tell.
+ */
+export function changedContracts(root, base = "main") {
+  const all = listContracts(root);
+  const top = git(root, ["rev-parse", "--show-toplevel"]);
+  if (!top) return all;
+  const mergeBase = git(root, ["merge-base", "HEAD", base]);
+  const changed = new Set(
+    [
+      ...(mergeBase ? (git(root, ["diff", "--name-only", mergeBase]) ?? "").split("\n") : []),
+      ...(git(root, ["ls-files", "--others", "--exclude-standard"]) ?? "").split("\n").map((rel) => relative(top, join(root, rel))),
+    ]
+      .filter(Boolean)
+      .map((rel) => resolve(top, rel)),
+  );
+  const picked = all.filter((file) => changed.has(resolve(file)));
+  return picked.length ? picked : all;
+}
+
+/**
+ * Reads a contract. Returns its name, version, intro, sections, the files in its
+ * scope and its scenarios ({ id, action, expected, line }).
+ */
+export function parseContract(file) {
+  const lines = readFileSync(file, "utf8").split("\n");
+  const heading = lines.find((line) => line.startsWith("# ")) ?? "";
+  const title = heading.match(/^# (.+?) (?:behavior )?contract · v(\d+)\s*$/);
+  const sections = {};
+  let current = "";
+  lines.forEach((line, index) => {
+    const match = line.match(/^## (.+?)\s*$/);
+    if (match) current = match[1];
+    else (sections[current] ??= []).push({ text: line, line: index + 1 });
+  });
+  const intro = (sections[""] ?? []).map((entry) => entry.text).filter((text) => text && !text.startsWith("# ")).join(" ").trim();
+  const scope = (sections.Scope ?? []).flatMap((entry) => [...entry.text.matchAll(/^\s*[-*]\s+`([^`]+)`/g)].map((match) => match[1]));
+  const rows = (sections["Acceptance scenarios"] ?? []).filter((entry) => entry.text.trim().startsWith("|"));
+  const cells = (text) => text.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((cell) => cell.trim());
+  const header = rows[0] ? cells(rows[0].text) : [];
+  const scenarios = rows.slice(2).map((entry) => {
+    const [id = "", action = "", expected = "", ...extra] = cells(entry.text);
+    return { id, action, expected, extra: extra.length, line: entry.line };
+  });
+  return {
+    heading,
+    name: title?.[1] ?? null,
+    version: title ? Number(title[2]) : null,
+    intro,
+    sections: Object.keys(sections).filter(Boolean),
+    sectionText: (name) => (sections[name] ?? []).map((entry) => entry.text).join("\n").trim(),
+    scope,
+    header,
+    scenarios,
+  };
+}
 
 export function git(root, args) {
   try {
@@ -117,42 +183,6 @@ export function walkFiles(root, keep) {
   };
   visit(root);
   return found.sort();
-}
-
-export function themeFiles(root, config) {
-  return walkFiles(root, (rel) => matchesAny(rel, config.themePaths ?? []));
-}
-
-/** Minimal JSON Schema check: the subset used by schema/contract.schema.json. */
-export function validateSchema(value, schema, path = "$") {
-  const errors = [];
-  const typeOf = (v) => (Array.isArray(v) ? "array" : v === null ? "null" : Number.isInteger(v) ? "integer" : typeof v);
-  if ("const" in schema && value !== schema.const) errors.push(`${path}: must be ${JSON.stringify(schema.const)}`);
-  if (schema.enum && !schema.enum.includes(value)) errors.push(`${path}: must be one of ${schema.enum.join(", ")}`);
-  if (schema.type) {
-    const actual = typeOf(value);
-    const ok = actual === schema.type || (schema.type === "number" && actual === "integer");
-    if (!ok) {
-      errors.push(`${path}: expected ${schema.type}, got ${actual}`);
-      return errors;
-    }
-  }
-  if (typeof value === "string") {
-    if (schema.minLength && value.length < schema.minLength) errors.push(`${path}: shorter than ${schema.minLength} characters`);
-    if (schema.pattern && !new RegExp(schema.pattern).test(value)) errors.push(`${path}: does not match ${schema.pattern}`);
-  }
-  if (Array.isArray(value)) {
-    if (schema.minItems && value.length < schema.minItems) errors.push(`${path}: needs at least ${schema.minItems} item(s)`);
-    if (schema.items) value.forEach((item, i) => errors.push(...validateSchema(item, schema.items, `${path}[${i}]`)));
-  }
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    for (const key of schema.required ?? []) if (!(key in value)) errors.push(`${path}: missing "${key}"`);
-    for (const [key, child] of Object.entries(value)) {
-      if (schema.properties?.[key]) errors.push(...validateSchema(child, schema.properties[key], `${path}.${key}`));
-      else if (schema.additionalProperties === false) errors.push(`${path}: unknown field "${key}"`);
-    }
-  }
-  return errors;
 }
 
 /** Print check results and return true when none failed. */
