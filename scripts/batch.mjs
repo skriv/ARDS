@@ -5,7 +5,13 @@
 //
 // Usage (from the project root):
 //   node batch.mjs status [--json]        contracts on this branch, their commits, overlaps,
-//                                         changes outside every contract, uncommitted work
+//                                         changes outside every contract, uncommitted work,
+//                                         whether the batch is closed (pushed / has a pull
+//                                         request) and which contracts wait in other open PRs
+//   node batch.mjs start <name>           close nothing, start a new batch: design/<name> from
+//                                         an up-to-date base branch
+//   node batch.mjs finish                 after the pull request is open: back to the base
+//                                         branch, brought up to date
 //   node batch.mjs pr-body [--json]       the pull request title and description, written to
 //                                         .ards/reports/pr-body.md
 //   node batch.mjs split <id> [--apply]   move one contract to its own branch design/<id>
@@ -32,6 +38,29 @@ const lines = (text) => (text ?? "").split("\n").filter(Boolean);
 function fail(message, code = 2) {
   console.error(message);
   process.exit(code);
+}
+
+const contractOfPath = (projectPath) => projectPath.match(/^\.ards\/contracts\/([^/]+)\.md$/)?.[1] ?? null;
+
+/** The repository's pull requests from the GitHub CLI, or null when gh cannot tell. */
+function pullRequests() {
+  try {
+    const out = execFileSync("gh", ["pr", "list", "--state", "all", "--limit", "200", "--json", "number,state,headRefName,url,files"], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 30000,
+    });
+    return JSON.parse(out).map((pr) => ({
+      number: pr.number,
+      state: pr.state,
+      branch: pr.headRefName,
+      url: pr.url,
+      contracts: [...new Set(pr.files.map((file) => contractOfPath(toProject(file.path))).filter(Boolean))],
+    }));
+  } catch {
+    return null;
+  }
 }
 
 /** Everything known about the batch on the current branch. */
@@ -86,15 +115,39 @@ function readBatch() {
     .filter((commit) => !contracts.some((contract) => owns(commit, contract)))
     .map(({ short, subject }) => ({ commit: short, subject }));
 
-  return { branch, base, mergeBase: mergeBase.slice(0, 7), commits, uncommitted, contracts, overlaps, outside, mixed, loose };
+  // A batch is closed once it went out: it has a pull request, or it was pushed. A new change
+  // then starts a new batch, so contracts that already went out never ride along again.
+  const prs = pullRequests();
+  const own = prs?.filter((pr) => pr.branch === branch) ?? [];
+  const pullRequest = own.find((pr) => pr.state === "OPEN") ?? own[0] ?? null;
+  const upstream = git(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
+  const onBase = branch === base;
+  const closed = !onBase && Boolean(pullRequest || upstream);
+  // Contracts that went out in other pull requests still open: not in the base branch yet.
+  const waiting = (prs ?? [])
+    .filter((pr) => pr.state === "OPEN" && pr.branch !== branch && pr.contracts.length)
+    .map(({ number, branch: prBranch, url, contracts: ids }) => ({ number, branch: prBranch, url, contracts: ids }));
+  const alsoWaiting = contracts.filter((contract) => waiting.some((pr) => pr.contracts.includes(contract.id))).map((contract) => contract.id);
+
+  return {
+    branch, base, onBase, mergeBase: mergeBase.slice(0, 7), commits, uncommitted, contracts, overlaps, outside, mixed, loose,
+    closed, pullRequest, upstream, githubChecked: prs !== null, waiting, alsoWaiting,
+  };
 }
 
 function status() {
   const batch = readBatch();
   if (asJson) return console.log(JSON.stringify({ ...batch, commits: batch.commits.map(({ short, subject }) => ({ commit: short, subject })) }, null, 2));
   const out = [];
-  out.push(`Batch on branch ${batch.branch} (base ${batch.base}, left it at ${batch.mergeBase}): ${batch.contracts.length} contract(s), ${batch.commits.length} commit(s).`);
-  if (batch.branch === batch.base) out.push(`WARN  you are on ${batch.base} itself; a batch lives on its own branch, design/<batch>.`);
+  if (batch.onBase) out.push(`No batch: you are on ${batch.base}. A new change starts a new batch: batch.mjs start <name>.`);
+  else out.push(`Batch on branch ${batch.branch} (base ${batch.base}, left it at ${batch.mergeBase}): ${batch.contracts.length} contract(s), ${batch.commits.length} commit(s).`);
+  if (batch.closed)
+    out.push(
+      batch.pullRequest
+        ? `CLOSED  this batch already went out as pull request #${batch.pullRequest.number} (${batch.pullRequest.state.toLowerCase()}, ${batch.pullRequest.url}). A new change starts a new batch (batch.mjs start <name>); only a fix the review of #${batch.pullRequest.number} asked for goes here.`
+        : `CLOSED  this batch was pushed (${batch.upstream}). A new change starts a new batch (batch.mjs start <name>); only a fix for its pull request goes here.`,
+    );
+  if (!batch.githubChecked) out.push("WARN  could not ask GitHub about pull requests (gh missing or signed out); open pull requests are not known.");
   for (const [index, contract] of batch.contracts.entries()) {
     out.push("", `${index + 1}. ${contract.name} · v${contract.version ?? "?"} (${contract.file})`);
     out.push(`   commits: ${contract.commits.join(", ") || "none yet"}${contract.uncommitted.length ? `; uncommitted: ${contract.uncommitted.join(", ")}` : ""}`);
@@ -108,6 +161,12 @@ function status() {
   if (batch.outside.length) out.push("", "WARN  changed files outside every contract's Scope:", ...batch.outside.map((path) => `  ${path}`));
   if (batch.mixed.length) out.push("", "WARN  commits that change several contracts (they cannot be split apart):", ...batch.mixed.map((commit) => `  ${commit.commit} ${commit.subject} — ${commit.contracts.join(", ")}`));
   if (batch.loose.length) out.push("", "Commits without a contract:", ...batch.loose.map((commit) => `  ${commit.commit} ${commit.subject}`));
+  if (batch.waiting.length) {
+    out.push("", `Waiting in other open pull requests (not in ${batch.base} yet; never part of this batch):`);
+    for (const pr of batch.waiting) out.push(`  #${pr.number} ${pr.branch}: ${pr.contracts.join(", ")}`);
+  }
+  if (batch.alsoWaiting.length)
+    out.push("", `WARN  this batch also changes contracts that wait in an open pull request: ${batch.alsoWaiting.join(", ")}. Merge that pull request first, or put the change there as the next version.`);
   const pending = batch.uncommitted.filter((path) => !path.startsWith(".ards/reports/") && !path.startsWith(".ards/tmp/"));
   if (pending.length) out.push("", "Uncommitted:", ...pending.map((path) => `  ${path}`));
   console.log(out.join("\n"));
@@ -123,6 +182,7 @@ function fileLink(batch, projectPath) {
 
 function prBody() {
   const batch = readBatch();
+  if (batch.onBase) fail(`You are on ${batch.base}: there is no batch here.`);
   if (batch.contracts.length === 0) fail("No contract on this branch: nothing to put in a pull request.");
   const { contracts } = batch;
   const title = contracts.length === 1 ? `Design: ${contracts[0].name}` : `Design: ${contracts.length} changes — ${contracts.map((contract) => contract.name).join(", ")}`;
@@ -204,7 +264,64 @@ function split(id) {
   console.log(`${plan.join("\n")}\n\nDone: ${target} carries "${contract.name}"; ${batch.branch} no longer does.`);
 }
 
+const dirtyFiles = (batch) => batch.uncommitted.filter((path) => !path.startsWith(".ards/reports/") && !path.startsWith(".ards/tmp/"));
+const runGit = (gitArgs) => execFileSync("git", gitArgs, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
+/** Bring the local base branch up to date with origin, fast-forward only. */
+function refreshBase(current) {
+  if (!git(root, ["remote", "get-url", "origin"])) return "no remote";
+  try {
+    runGit(["fetch", "--quiet", "origin", base]);
+  } catch {
+    return `could not fetch origin/${base}; using the local ${base}`;
+  }
+  const isAncestor = (a, b) => git(root, ["merge-base", "--is-ancestor", a, b]) !== null;
+  if (isAncestor(`origin/${base}`, base)) return `${base} is up to date with origin`;
+  if (!isAncestor(base, `origin/${base}`)) return `local ${base} and origin/${base} have diverged; using the local ${base}`;
+  try {
+    if (current === base) runGit(["merge", "--ff-only", "--quiet", `origin/${base}`]);
+    else runGit(["fetch", "--quiet", "origin", `${base}:${base}`]);
+    return `${base} updated from origin`;
+  } catch {
+    return `could not update the local ${base} (is it checked out in another folder?); using it as is`;
+  }
+}
+
+function start(name) {
+  if (!name || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) fail("Usage: batch.mjs start <name>  (kebab-case, e.g. sidebar-polish)");
+  const target = `design/${name}`;
+  if (git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${target}`])) fail(`Branch ${target} already exists; pick another name.`);
+  const batch = readBatch();
+  const dirty = dirtyFiles(batch);
+  if (dirty.length) fail(`Uncommitted changes would move into the new batch: ${dirty.join(", ")}. Save them to their batch, or stash them, first.`);
+  const note = refreshBase(batch.branch);
+  try {
+    runGit(["switch", "--quiet", "-c", target, base]);
+  } catch (error) {
+    fail(`Could not create ${target}: ${(error.stderr || error.message).trim()}`);
+  }
+  const fresh = readBatch();
+  console.log(`New batch ${target} from ${base} at ${fresh.mergeBase} (${note}). It holds no contract yet.`);
+  if (fresh.waiting.length) console.log(`Not in this batch — waiting in open pull requests: ${fresh.waiting.map((pr) => `#${pr.number} (${pr.contracts.join(", ")})`).join("; ")}.`);
+}
+
+function finish() {
+  const batch = readBatch();
+  if (batch.onBase) return console.log(`Already on ${base}: ${refreshBase(base)}.`);
+  if (!batch.closed) fail(`${batch.branch} has not gone out yet (no pull request, not pushed). Open its pull request first (/ards-pr).`);
+  const dirty = dirtyFiles(batch);
+  if (dirty.length) fail(`Uncommitted changes on ${batch.branch}: ${dirty.join(", ")}. Save or stash them first.`);
+  try {
+    runGit(["switch", "--quiet", base]);
+  } catch (error) {
+    fail(`Could not switch to ${base}: ${(error.stderr || error.message).trim()}`);
+  }
+  console.log(`Batch ${batch.branch} is out${batch.pullRequest ? ` as #${batch.pullRequest.number}` : ""}. Back on ${base}: ${refreshBase(base)}. The next change starts a new batch.`);
+}
+
 if (command === "status") status();
+else if (command === "start") start(args[1]);
+else if (command === "finish") finish();
 else if (command === "pr-body") prBody();
 else if (command === "split") split(args[1]);
-else fail("Usage: batch.mjs status [--json] | pr-body [--json] | split <id> [--apply]");
+else fail("Usage: batch.mjs status [--json] | start <name> | pr-body [--json] | split <id> [--apply] | finish");

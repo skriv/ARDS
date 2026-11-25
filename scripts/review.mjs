@@ -3,7 +3,8 @@
 // It then lists every scenario of the contract; /ards-code-review walks them on the wired
 // screen and records the result of each one in the report.
 // Usage: node review.mjs [contract-id ...] [--all] [--json]
-//   default   the contracts this branch adds or changes (compared with baseBranch, "main");
+//   default   the contracts this branch adds or changes (compared with baseBranch, "main"),
+//             never the contracts of earlier, already merged pull requests;
 //             a design batch carries several, and the report gives a verdict per contract
 //   --all     every contract in .ards/contracts/
 // Writes .ards/reports/review.md and exits 0 only when every script check passed.
@@ -20,7 +21,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = requireProjectRoot();
 const config = loadConfig(root);
 
-const contracts = ids.length ? selectContracts(root, ids) : args.includes("--all") ? listContracts(root) : changedContracts(root, config.baseBranch ?? "main");
+const contracts = ids.length ? selectContracts(root, ids) : args.includes("--all") ? listContracts(root) : changedContracts(root, config.baseBranch ?? "main", { fallback: false });
 const contractIds = contracts.map(contractId);
 
 function run(script, extra) {
@@ -32,7 +33,7 @@ function run(script, extra) {
   }
 }
 
-const noContract = { ok: false, results: [{ id: "contract", checks: [{ id: "contract", status: "fail", message: "no contract in .ards/contracts/; every design pull request carries at least one (/ards-design)" }] }] };
+const noContract = { ok: false, results: [{ id: "contract", checks: [{ id: "contract", status: "fail", message: "no contract changed on this branch; name the contract ids, or pass --all for every contract" }] }] };
 const stages = [
   ["Contract", contracts.length ? run("validate-contract.mjs", contractIds) : noContract],
   ["Project checks", run("static-check.mjs", ["--phase", "review"])],

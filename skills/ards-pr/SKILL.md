@@ -13,6 +13,8 @@ A batch is everything a designer made with `/ards-design` until they said "open 
 
 1. **Look at the batch.** `node <ARDS>/scripts/batch.mjs status`. Tell the designer in a few lines what will go out: each change by name and version, with its video if it has one.
    - On `baseBranch` itself, or no contract on the branch: there is no batch; say so and stop.
+   - **CLOSED** (the batch already has a pull request): do not open a second one. Push new commits of that batch, if any, so its pull request updates, then go to step 5.
+   - **Waiting in other open pull requests:** those contracts are not part of this batch and must not appear in it. If `status` warns that this batch also changes one of them, stop and tell the designer: merge that pull request first, or move the change there.
    - **Uncommitted changes** that belong to a contract: ask whether to save them to the batch first (`/ards-design` step 8). Others: ask what they are; never send them silently.
    - **Changed files outside every contract** (WARN): each one must belong to some change. Add it to the right contract's `## Scope` (that contract's commit), or leave it out of the pull request; ask if unclear.
    - **Commits that change several contracts** (WARN): fine to send, but tell the designer those changes can no longer be pulled apart later.
@@ -25,7 +27,7 @@ A batch is everything a designer made with `/ards-design` until they said "open 
    - push the batch branch (`git push -u origin design/<batch>`);
    - open the pull request with the title and the body file (`gh pr create --base <baseBranch> --title "<title>" --body-file .ards/reports/pr-body.md`), and end the body with the attribution line your instructions require.
    Then give the designer the link and say what happens next: the developer wires the logic and runs `/ards-code-review`, which gives a verdict per change.
-5. **After the pull request is open**, the batch is closed: the next `/ards-design` request starts a new batch from `baseBranch`. A fix the review asks for goes into the same branch as a new commit of that contract, and the pull request updates.
+5. **Close the batch: back to `baseBranch`, right away, without asking.** `node <ARDS>/scripts/batch.mjs finish` switches to `baseBranch` and brings it up to date. The batch branch now has a pull request, so `status` reports it CLOSED, and the next `/ards-design` request starts a new batch (`batch.mjs start`) — the contracts of this pull request never ride along. Tell the designer: "the pull request is open; you are back on `<baseBranch>`, the next change starts a new batch". A fix the review asks for goes into the batch branch as a new commit of that contract (switch to it for that fix, push, and `finish` again); the pull request updates.
 
 ## Move one change out
 
@@ -40,4 +42,4 @@ When `/ards-code-review` marks one contract FAIL and the rest pass, the designer
 
 - Pushing and opening the pull request need the designer's yes, every time. Posting anything else (comments, the video elsewhere) needs its own yes.
 - Never rewrite the batch's history once pushed (no rebase, no force-push); moving a change out uses revert commits for that reason.
-- If the project has no remote or `gh` is not signed in, stop after step 3: give the designer the branch name and `.ards/reports/pr-body.md` to open the pull request by hand.
+- If the project has no remote or `gh` is not signed in, stop after step 3: give the designer the branch name and `.ards/reports/pr-body.md` to open the pull request by hand. Without `gh`, `status` cannot see pull requests; a pushed branch still counts as CLOSED.
