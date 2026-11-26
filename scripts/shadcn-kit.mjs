@@ -20,6 +20,7 @@ import {
   DEFAULT_PRESET,
   DEFAULT_THEME,
   THEME_BASE_FILE,
+  designSystem,
   installedComponents,
   readComponentsJson,
   runPackage,
@@ -36,6 +37,7 @@ const root = requireProjectRoot();
 const config = loadConfig(root);
 const pm = config.packageManager ?? "npm";
 const SKILL_DIR = join(".claude", "skills", "shadcn");
+const ds = designSystem(root, config);
 const log = (line) => {
   if (!asJson) console.log(line);
 };
@@ -49,9 +51,17 @@ function rulesBlock() {
 ## UI rules for this project (ARDS)
 
 - **Design system only (shadcn/ui, ${components.style ?? "radix"}).** ${ruleText()}
-- **Add, don't write.** Components come into \`${ui.dir}/\` only through the CLI: \`shadcn add <name>\`. Before choosing, run \`shadcn info --json\` (installed components, base, icon library), read \`shadcn docs <name>\`, and search with \`shadcn search @shadcn -q "<what>"\` or the \`shadcn\` MCP server. Before overwriting a component, show \`shadcn add <name> --diff\`. Third-party registries need the user's yes.
+${
+    ds
+      ? `- **Design system: ${ds.name}.** The theme and every component come from the \`${ds.registry}\` registry (${ds.repo ? `\`${ds.repo}\`, ` : ""}pinned to \`${ds.ref ?? "?"}\` in \`components.json\`; needs ${ds.tokenVars.map((name) => `\`${name}\``).join(", ") || "its token"} in the environment). Components come into \`${ui.dir}/\` only through \`shadcn add ${ds.registry}/<name>\`; read \`shadcn docs <name>\` before using one. Never edit a component or a theme token here: a style change is a pull request to the design-system repo, and a new version arrives with \`/ards-update\`.`
+      : `- **Add, don't write.** Components come into \`${ui.dir}/\` only through the CLI: \`shadcn add <name>\`. Before choosing, run \`shadcn info --json\` (installed components, base, icon library), read \`shadcn docs <name>\`, and search with \`shadcn search @shadcn -q "<what>"\` or the \`shadcn\` MCP server. Before overwriting a component, show \`shadcn add <name> --diff\`. Third-party registries need the user's yes.`
+  }
 - **Compose.** Follow the \`shadcn\` skill in \`.claude/skills/shadcn/\`: forms are \`FieldGroup\` + \`Field\`, option sets are \`ToggleGroup\`, custom triggers use \`asChild\`, built-in variants before classes, \`className\` for layout only.
-- **Theme.** The active theme is \`${config.theme ?? DEFAULT_THEME}\` (see \`.ards/config.json\`). \`${DEFAULT_THEME}\` is the tokens \`shadcn init\` wrote into \`${config.mainCss}\`, recorded in \`${THEME_BASE_FILE}\`; they are never edited in place. A custom theme is a separate folder in \`src/themes/<name>/\`, connected with \`theme.mjs connect\`. Dark mode is the \`dark\` class on \`<html>\`.
+${
+    ds
+      ? `- **Theme.** The tokens in \`${config.mainCss}\` are the ${ds.name} theme as \`${ds.registry}/theme\` installed them, recorded in \`${THEME_BASE_FILE}\`; they are never edited here, and no local theme is connected. Dark mode is the \`dark\` class on \`<html>\`.`
+      : `- **Theme.** The active theme is \`${config.theme ?? DEFAULT_THEME}\` (see \`.ards/config.json\`). \`${DEFAULT_THEME}\` is the tokens \`shadcn init\` wrote into \`${config.mainCss}\`, recorded in \`${THEME_BASE_FILE}\`; they are never edited in place. A custom theme is a separate folder in \`src/themes/<name>/\`, connected with \`theme.mjs connect\`. Dark mode is the \`dark\` class on \`<html>\`.`
+  }
 - [DESIGN.md](./DESIGN.md) — tokens and visual guidance; follow it.
 - **Contracts.** Design changes are made with \`/ards-design\`; each flow has one contract, \`.ards/contracts/<id>.md\`: the whole flow the change builds, as scenarios. Changes made one after another form a batch on one branch, one commit per contract, and go out as one pull request with \`/ards-pr\`; the next batch stacks on the open ones, so the app always shows every change. \`/ards-code-review\` walks every scenario of every contract on the wired screen.
 <!-- ards:end -->`;
@@ -78,7 +88,8 @@ function writeThemeBase() {
   const tokens = tokensOf(css);
   const file = join(root, THEME_BASE_FILE);
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ theme: DEFAULT_THEME, source: config.mainCss, recordedAt: new Date().toISOString(), tokens }, null, 2)}\n`);
+  const theme = ds ? `${ds.registry}/theme@${ds.ref ?? "?"}` : DEFAULT_THEME;
+  writeFileSync(file, `${JSON.stringify({ theme, source: config.mainCss, recordedAt: new Date().toISOString(), tokens }, null, 2)}\n`);
   return tokens;
 }
 

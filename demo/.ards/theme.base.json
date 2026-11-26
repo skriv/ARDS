@@ -1,7 +1,7 @@
 {
-  "theme": "shadcn-default",
+  "theme": "@newo/theme@v0.1.1",
   "source": "src/index.css",
-  "recordedAt": "2026-11-25T09:56:53.313Z",
+  "recordedAt": "2026-11-26T10:48:00.202Z",
   "tokens": {
     ":root": {
       "--background": "oklch(1 0 0)",

@@ -141,6 +141,70 @@ export function tokensOf(css) {
   return blocks;
 }
 
+// ---------- a company design system (a shadcn registry the project installs from) ----------
+//
+// .ards/config.json:  "designSystem": { "name": "…", "registry": "@newo", "repo": "owner/name" }
+// components.json:    "registries": { "@newo": { "url": "…/{name}.json", "params": { "ref": "v0.1.0" }, "headers": {…} } }
+// When both are set, the theme and every component come from that registry, pinned to `ref`:
+// the project never edits them; a style change is a pull request to the design-system repo.
+
+/** The project's design system, or null when components come from the official shadcn registry. */
+export function designSystem(root, config) {
+  const ds = config?.designSystem;
+  if (!ds?.registry) return null;
+  const entry = readComponentsJson(root)?.registries?.[ds.registry];
+  if (!entry) return null;
+  const settings = typeof entry === "string" ? { url: entry } : entry;
+  const tokenVars = [...JSON.stringify(settings.headers ?? {}).matchAll(/\$\{(\w+)\}/g)].map((m) => m[1]);
+  return {
+    name: ds.name ?? ds.registry,
+    registry: ds.registry,
+    repo: ds.repo ?? null,
+    ref: settings.params?.ref ?? null,
+    tokenVars,
+    missingVars: tokenVars.filter((name) => !process.env[name]),
+  };
+}
+
+/** Files the design system installed (written by `shadcn-update.mjs apply --ds`). */
+export const DS_FILES = join(".ards", "design-system.json");
+
+/** Project-relative paths the design system installed, as a Set (empty without a design system). */
+export function designSystemFiles(root) {
+  try {
+    return new Set(JSON.parse(readFileSync(join(root, DS_FILES), "utf8")).files ?? []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** The registry address of an item: "button" or, with a design system, "@newo/button". */
+export const itemAddress = (ds, name) => (ds ? `${ds.registry}/${name}` : name);
+
+/** Release tags (vX.Y.Z) of the design-system repo, newest first, read with the registry's token. */
+export async function designSystemTags(ds) {
+  if (!ds?.repo) return { tags: [], error: "no repo in .ards/config.json designSystem" };
+  const token = ds.tokenVars.map((name) => process.env[name]).find(Boolean);
+  try {
+    const response = await fetch(`https://api.github.com/repos/${ds.repo}/tags?per_page=100`, {
+      headers: { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return { tags: [], error: `GitHub answered ${response.status}` };
+    const key = (tag) => tag.slice(1).split(".").map(Number);
+    const tags = (await response.json())
+      .map((tag) => tag.name)
+      .filter((name) => /^v\d+\.\d+\.\d+$/.test(name))
+      .sort((a, b) => {
+        const [x, y] = [key(a), key(b)];
+        return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
+      });
+    return { tags, error: null };
+  } catch (error) {
+    return { tags: [], error: error.message };
+  }
+}
+
 /** Differences between two token maps: [{ selector, token, from, to }]. */
 export function diffTokens(before = {}, after = {}) {
   const out = [];

@@ -21,6 +21,15 @@ shadcn/ui components are source code in the project (`src/components/ui/`), so t
 6. **Walk the affected contracts.** For each contract to re-check, walk its scenarios on the running app as `/ards-code-review` does (step 2). For each scenario that no longer holds, say what changed and either adjust through `/ards-design` or restore the old component with `git checkout -- src/components/ui/<name>.tsx`.
 7. **Review and commit.** `node <ARDS>/scripts/review.mjs --all` must pass. Commit on the user's word; the pull request description is the summary of the update report.
 
+## A project on a company design system
+
+When `.ards/config.json` has `designSystem` (registry `@newo` for Newo), components and the theme come from the design system's releases, not from shadcn directly:
+
+1. **Check** is the same command. It compares the components with the design system's registry at the pinned release, and says when a newer release (`vX.Y.Z` tag) is out. It needs the registry's token in the environment (`NEWO_DS_TOKEN`, a read-only GitHub token); without it, say so and stop.
+2. **A new release.** Show what changed: the design system's `CHANGELOG.md` for that tag. Then, on the user's yes, on a branch: `node <ARDS>/scripts/shadcn-update.mjs apply --ds <tag>` (or `--ds latest`). It moves the pin in `components.json`, reinstalls the theme and every component from that release, re-records `.ards/theme.base.json`, writes the list of installed files to `.ards/design-system.json`, and reports the changed components, the changed theme tokens and the contracts to re-check (all of them when a token changed).
+3. Then steps 5–7 above: build, walk the affected contracts, review, commit.
+4. A component that differs from the pinned release was edited here: restore it with `shadcn-update.mjs apply <name>`; a change it needs goes to the design system, not here.
+
 ## Notes
 
 - The session start hook checks once a day and only reports. Nothing is ever updated without this skill being run.
