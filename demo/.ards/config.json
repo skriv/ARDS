@@ -20,5 +20,10 @@
   ],
   "allowedImports": [],
   "legacy": [],
-  "baseBranch": "main"
+  "baseBranch": "main",
+  "designSystem": {
+    "name": "Newo Product Design System",
+    "registry": "@newo",
+    "repo": "alexkrivov-newo/product-design-system"
+  }
 }

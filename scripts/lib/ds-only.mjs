@@ -5,7 +5,7 @@
 // other UI libraries are not. The ui folder itself is shadcn source and is not checked.
 import { importsOf, parseSource, stringOf, walk } from "./ast.mjs";
 import { matchesAny, walkFiles } from "./common.mjs";
-import { iconPackages, uiLocation } from "./shadcn.mjs";
+import { designSystemFiles, iconPackages, uiLocation } from "./shadcn.mjs";
 
 const REPLACE_WITH = {
   button: "Button",
@@ -119,7 +119,8 @@ export function violationsIn(root, rel, allowedImports) {
 export function sourceFiles(root, config) {
   const globs = config.sourceGlobs ?? ["src/**/*.tsx", "src/**/*.jsx"];
   const ui = `${uiLocation(root).dir}/`;
-  return walkFiles(root, (rel) => matchesAny(rel, globs) && !rel.startsWith(ui));
+  const fromDesignSystem = designSystemFiles(root);
+  return walkFiles(root, (rel) => matchesAny(rel, globs) && !rel.startsWith(ui) && !fromDesignSystem.has(rel));
 }
 
 /** Checks for the review: FAIL everywhere, WARN in files listed as not migrated yet. */

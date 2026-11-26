@@ -76,6 +76,14 @@ One request may combine several rows ("add a Filters button that opens a drawer,
 
 ## Theme changes
 
+**First: does the project use a company design system?** If `.ards/config.json` has `designSystem` (for Newo: "Newo Product Design System", registry `@newo`), the theme and every component come from that design system's repository, pinned to a release in `components.json`. Then nothing in this section applies:
+- The look is not changed in this project, not even one token. Say so plainly: the style lives in `src/theme.css` of the design-system repo (`designSystem.repo`), and every project and Claude's "Product Design System" take it from there.
+- Offer the way that works: a pull request to that repo changing `src/theme.css` (light and dark), reviewed by the design-system owner; after its release, `/ards-update` brings the new version here. Open that pull request only on the user's yes, in a separate checkout of the design-system repo, never from this project.
+- A component that this project lacks comes from the design system too: `shadcn add <registry>/<name>` (for example `shadcn add @newo/calendar`). A component the design system does not have is a request to its owner, not a component written here.
+- `theme.mjs connect` refuses in such a project; do not work around it.
+
+Without `designSystem`, the rest of this section applies.
+
 The theme is every file matched by `themePaths` in `.ards/config.json`.
 
 **The default is the standard shadcn theme** (`"theme": "shadcn-default"` in `.ards/config.json`): the tokens `shadcn init` wrote into the main CSS (`:root` for light, `.dark` for dark, OKLCH values), recorded in `.ards/theme.base.json`. Every new project and every new screen or component starts on it. Leave it unless the user explicitly asks for a different theme or a specific token change — a request like "make it look nicer" or "match our brand" is not explicit enough; ask what should change. Even a single token change is a custom theme: it goes in a theme folder and is connected with `theme.mjs`, so the standard tokens in the main CSS are never edited (the `theme` check fails if they are).

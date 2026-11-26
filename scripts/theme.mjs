@@ -11,7 +11,7 @@
 import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { loadConfig, readJson, requireProjectRoot, walkFiles } from "./lib/common.mjs";
-import { DEFAULT_THEME, THEME_BASE_FILE, diffTokens, tokensOf } from "./lib/shadcn.mjs";
+import { DEFAULT_THEME, THEME_BASE_FILE, designSystem, diffTokens, tokensOf } from "./lib/shadcn.mjs";
 
 const [command = "status", ...rest] = process.argv.slice(2);
 const root = requireProjectRoot();
@@ -44,14 +44,24 @@ function setImport(line) {
   writeFileSync(mainCss, css);
 }
 
+const ds = designSystem(root, config);
+
 if (command === "status") {
-  console.log(`Active theme: ${config.theme ?? DEFAULT_THEME}`);
+  if (ds) console.log(`Theme: ${ds.name} (${ds.registry}/theme at ${ds.ref ?? "?"}). It is changed in ${ds.repo ?? "the design-system repo"}, not here.`);
+  else console.log(`Active theme: ${config.theme ?? DEFAULT_THEME}`);
   console.log(`Themes in src/themes/: ${localThemes().join(", ") || "none"}`);
   if (existsSync(join(root, THEME_BASE_FILE))) {
     const changes = diffTokens(readJson(join(root, THEME_BASE_FILE)).tokens, tokensOf(readFileSync(mainCss, "utf8")));
     console.log(changes.length ? `The main CSS changes ${changes.length} standard token(s); move them into a theme folder.` : `Standard tokens unchanged (${THEME_BASE_FILE}).`);
   } else console.log(`No ${THEME_BASE_FILE}; run shadcn-kit.mjs setup.`);
   process.exit(0);
+}
+
+if (ds && (command === "connect" || command === "disconnect")) {
+  fail(
+    `This project takes its theme from ${ds.name} (${ds.registry}/theme at ${ds.ref ?? "?"}); a local theme cannot be connected.\n` +
+      `To change the look, change src/theme.css in ${ds.repo ?? "the design-system repo"} through a pull request; after its release, /ards-update brings it here.`,
+  );
 }
 
 if (command === "connect") {

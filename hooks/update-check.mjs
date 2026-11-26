@@ -28,6 +28,11 @@ const notes = [];
 if (result.differ?.length) {
   notes.push(`${result.differ.length} shadcn/ui component(s) differ from the registry (${result.differ.map((item) => item.component).join(", ")}): an upstream update or a local edit. Tell the user once, in one sentence, and offer /ards-update. Do not update on your own.`);
 }
+if (result.error && result.designSystem?.missingVars?.length) {
+  notes.push(`${result.error} Tell the user once: without it components cannot be checked or added from the design system.`);
+}
+const ds = result.designSystem;
+if (ds?.update) notes.push(`${ds.name} ${ds.latest} is released; this project is pinned to ${ds.ref}. Tell the user once and offer /ards-update. Do not update on your own.`);
 if (result.cliUpdate) notes.push(`shadcn ${result.cliLatest} is available; this project has ${result.cli}. Mention it with the above; /ards-update applies it.`);
 if (notes.length === 0) process.exit(0);
 console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: `ARDS: ${notes.join(" ")}` } }));
