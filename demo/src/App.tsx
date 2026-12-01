@@ -1,10 +1,10 @@
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { DashboardScreen } from "./screens/DashboardScreen";
+import { AppShellScreen } from "./screens/AppShellScreen";
 
 export function App() {
   return (
     <TooltipProvider>
-      <DashboardScreen />
+      <AppShellScreen />
     </TooltipProvider>
   );
 }
