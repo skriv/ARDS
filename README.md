@@ -29,7 +29,7 @@ Open the project in Claude Code and type:
 | --- | --- | --- | --- |
 | 1 | anyone, once per project | `/ards-init` | Claude finds how the app is started, asks your role and creates the `.ards/` folder |
 | 2 | designer / PM | `/ards-design` and the change, e.g. "replace the checkboxes above the agents list with a Filters button that opens a drawer" | Claude makes the change with sample data, shows it in the running app and writes the contract. On your "yes" it saves the change. Repeat for the next change |
-| 3 | designer / PM | `/ards-record` (optional) | Claude records a video of the change |
+| 3 | designer / PM | `/ards-record` (optional) | Claude records a video of the change (the first time it may ask to install `agent-browser`) |
 | 4 | designer / PM | `/ards-pr` or "open the pull request" | Claude checks all your changes together and opens **one** pull request |
 | 5 | developer | wires the real data, then `/ards-code-review` | Claude checks every replacement and walks every scenario on the real app. Verdict: PASS or FAIL for each change |
 
@@ -130,9 +130,9 @@ Nothing else.
 | `git` | everything |
 | `gh`, signed in to GitHub | opening pull requests |
 | a browser tool in the session (the built-in browser of the Claude desktop app is enough) | opening the running app and walking the scenarios |
-| a browser tool that records video | only `/ards-record` |
+| `agent-browser` and `ffmpeg` | only `/ards-record`: recording the video |
 
-ARDS installs none of these. Without a browser tool, scenarios are reported as SKIPPED and a review cannot pass.
+If `agent-browser` is missing, `/ards-record` offers to install it (`npm install -g agent-browser`) and does so on your yes. It goes onto your computer, not into the project. Without a browser tool, scenarios are reported as SKIPPED and a review cannot pass.
 
 ## Limits
 
