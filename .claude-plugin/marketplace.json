@@ -5,7 +5,7 @@
     {
       "name": "ards",
       "source": "./",
-      "description": "Agentic Ready Design System: design changes with contracts, reviewed state by state."
+      "description": "Skills for designers and PMs: change the UI of any project, get a contract for every change, review the developer's work against it. No scripts, no dependencies."
     }
   ]
 }

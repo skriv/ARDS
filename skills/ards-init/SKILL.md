@@ -28,7 +28,7 @@ ARDS is only a set of skills. It has no scripts, installs no packages and does n
        "designers": ["<the user's git email, only when the role is designer>"]
      }
      ```
-     If the file exists, keep it and only fill in what is missing.
+     If the file exists, keep it and only fill in what is missing. A config written by ARDS 0.1 has more fields (`theme`, `themePaths`, `mainCss`, `legacy`, `allowedImports`, `sourceGlobs`, `packageManager`): they are no longer used; offer to remove them and set `ardsVersion` to `"0.2"`.
    - `.ards/local.json`: `{ "role": "designer" }` or `{ "role": "developer" }`.
    - the folders `.ards/contracts/` and `.ards/recordings/` (with a `.gitkeep` each, so they are committed);
    - in `.gitignore`, if missing: `.ards/local.json`, `.ards/reports/`, `.ards/tmp/`.
