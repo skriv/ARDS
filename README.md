@@ -34,13 +34,16 @@ Pick one.
 
 **A. From your organisation (simplest).** If your admin added ARDS to the organisation's plugins: in Claude, open the plugins list, find ARDS and turn it on. Restart Claude Code once, so it loads the new commands. Updates come by themselves.
 
-**B. Plugin from the marketplace.** `skriv/ARDS` is public. In Claude Code:
+**B. Plugin from the marketplace.** `skriv/ARDS` is public, so no GitHub sign-in is needed to install. In the Terminal:
 
 ```
-/plugin install ards --marketplace skriv/ARDS
+claude plugin marketplace add skriv/ARDS
+claude plugin install ards@ards
 ```
 
-To update: `/plugin marketplace update ards`, then `/plugin update ards@ards`, and restart.
+Then restart Claude. Inside a Claude Code session in the terminal the same works as `/plugin marketplace add skriv/ARDS` and `/plugin install ards@ards`; `/plugin` is not a shell command.
+
+To update: `claude plugin marketplace update ards`, then `claude plugin update ards@ards`, and restart.
 
 **C. Skills, by hand.** Download ARDS as a ZIP from GitHub, unpack it, and copy all four folders from `skills/` (`ards-design`, `ards-open`, `ards-pr`, `ards-record`) into `~/.claude/skills/`, together — they refer to each other. Restart Claude Code. To update: download again and replace the folders.
 
