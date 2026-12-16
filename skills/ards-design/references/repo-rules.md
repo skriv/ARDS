@@ -23,20 +23,21 @@ Tell the user in one or two plain lines what the project requires.
 - **Hooks:** never skip them (no `--no-verify`, no environment variable that turns them off). If a hook fails, say in plain words what failed and fix it if it is part of the change; otherwise tell the user whom to ask.
 - **Branch names** stay `design/<name>`, unless a rule actually checks branch names; then follow it and keep the batch's name in it.
 
-## A ticket in Jira (or another tracker)
+## The Jira task
 
-When the rules need a ticket:
+Every batch has **one Jira task**, whether or not the project's rules ask for one: the task is where the product side reads the change, and where its contract, videos and screenshots live. One batch is one task and one pull request.
 
-1. Ask: "Is there a Jira task for this?" One batch is one task and one pull request.
-2. **The user gives a key or a link:** read the task's title through the Atlassian connector (or ask the user for the exact title if it is not connected).
-3. **There is none:** draft one from the batch's contracts and show it:
+1. Ask: "Is there a Jira task for this?"
+2. **The user gives a key or a link:** read the task through the Atlassian connector. Offer to add the batch's contracts to it as one comment (see below); add it on yes.
+3. **There is none:** draft one and show it:
    - project: the one the last merged pull requests use most (say which; the user may choose another);
    - type: Task, unless the project's tasks show another habit;
    - title: `[FE] <screen>: <what changed>` in the style of recent tasks;
-   - description: what changed and why, what was replaced, what the developer must wire (each contract's Integration), and that the contracts will be in the pull request.
-   Create it through the Atlassian connector only on the user's yes. Without the connector: ask the user to connect Atlassian in Claude's settings, or to create the task and paste its key.
-4. Put the key and the link into the title and description exactly as the rules say. Never invent a key.
-5. After the pull request opens, offer to add a comment with its link to the task; add it only on the user's yes.
+   - description: a short summary (what changed and why, in two or three sentences), then **every contract of the batch, whole**, each under its own heading.
+   Create it through the Atlassian connector only on the user's yes. Without the connector: ask the user to connect Atlassian in Claude's settings, or to create the task and paste its key; then give them the contracts to paste.
+4. Put the key and the link into the pull request's title and description exactly as the project's rules say; with no rules, put the link on the description's first line. Never invent a key.
+5. **When a contract changes** later (a fix the review asked for, a new version), update it in the task too — the description, or the contracts comment — on the user's yes, so the task and the pull request always carry the same contract.
+6. After the pull request opens, offer to add a comment with its link to the task; add it only on the user's yes.
 
 Remember the task for the batch: `git config branch.<batch branch>.ardsJira <KEY-n>`.
 

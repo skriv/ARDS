@@ -60,41 +60,38 @@ When the review fails one contract and the rest pass, the designer may move it t
 
 Title: as the project's rules require ([repo-rules.md](repo-rules.md)); with no rules, `Design: <name>` for one contract, `Design: N changes — <name>, <name>…` for several. Base: `<base>`. Write the body to `.git/ards/reports/pr-body.md`, inside the project's pull request template if it has one, with the ticket link where the rules want it:
 
+The description is for the developer: short, plain, and complete. It says what was done and what to wire; the contracts follow, folded.
+
 ```markdown
-This pull request carries N design changes, one commit each, in the order they were made. Their contracts are at the end of this description.
+<the Jira task link, where and how the project's rules want it>
 
-| # | Change | Contract | Video in Jira |
-| --- | --- | --- | --- |
-| 1 | <name> · v<N> | [<id>](#contract-<id>) | the attachment link from `.git/ards/<batch>/recordings/<id>.mp4.link`, or — |
+## What was done
+1. **<name> · v<N>** — <the contract's first paragraph, in one or two sentences>
+2. …
 
-## What changed
-### 1. <name> · v<N>
-<the contract's first paragraph>
-
-## What was replaced
-### 1. <name>
-<the contract's `## Replaced` section>
-
-## Checked outside the flows
-<every contract's `## Affected`, and the result of the before-and-after and old-contract checks ([impact.md](impact.md)), with links to the screenshots attached to the Jira task>
-
-## What the developer wires
+## What to wire
 Sample data first: every sample file listed here must be replaced before the review can pass.
 ### 1. <name>
 <the contract's `## Integration` section>
 
-## Shared files            ← only when there are any
-- `path` — <contract ids>
+## Checked
+- Scenarios walked in the app: <N of M per contract; which need the real backend>
+- Other screens: <"nothing outside the flows changed", or what was checked and the result>
+- Videos and screenshots (attached to <KEY-n>): [<id> video](<link>), [<screen> before/after](<link>)
 
 ## Review
-Run `/ards-code-review` after wiring: it walks every scenario of every contract below on the wired screen and gives a verdict per contract. If one contract fails, it can be moved to its own pull request and the rest merged. Do not edit the contracts below; they belong to the designer.
+After wiring, run `/ards-code-review`: it walks every scenario below on the wired app and gives a verdict per contract. The contracts belong to the designer — do not edit them; if one is wrong, ask the designer.
 
 ## Contracts
+<details>
+<summary><name> · v<N></summary>
 
-<a id="contract-<id>"></a>
 <!-- ards:contract id=<id> v=<N> -->
 <the whole contract file>
 <!-- /ards:contract -->
+
+</details>
 ```
+
 
 A contract never goes into the repository; this description is where it is published. The description is text only: no uploaded images or videos — those are attachments of the Jira task, linked from here ([repo-rules.md](repo-rules.md)).

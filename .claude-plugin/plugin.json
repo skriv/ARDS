@@ -1,7 +1,7 @@
 {
   "name": "ards",
   "displayName": "ARDS — Agentic Ready Design System",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A set of skills that lets a designer or PM change UI in any existing project, writes a contract for every change (what was replaced, what else it touches and how the flow must work) into the pull request description, checks nothing broke elsewhere, and reviews the developer's follow-up work against that contract. No setup step, no scripts, no dependencies, no files added to the repository.",
   "author": { "name": "Newo.ai" },
   "license": "Proprietary",

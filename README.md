@@ -4,6 +4,8 @@ ARDS is a Claude Code plugin for designers and PMs. You describe a change to the
 
 **ARDS is only a set of skills.** No scripts, no packages, no demo app, no setup step. It adds **no file of its own to your repository** and works with any project: any framework, any component library.
 
+**PM guide (in Russian, step by step):** [ARDS для PM](https://claude.ai/artifact/XRoKdQLFBHPuhJnPayrh32): one-time setup, the one line to start, the whole path, what you get, example requests, rules. It is shared inside Newo only.
+
 ## For a PM: three steps
 
 1. **Install ARDS once** (any way below), and sign in to GitHub once: in the Terminal, `gh auth login`.
@@ -12,9 +14,17 @@ ARDS is a Claude Code plugin for designers and PMs. You describe a change to the
    /ards-design https://github.com/newo-ai/white-label-frontend replace the log-out button with a menu item
    ```
    Claude downloads the project (or opens the copy you already have), brings it up to date with production, installs what it needs, starts the app and makes the change. The first time it proposes a folder for your projects (`~/Downloads/ARDS`) and creates it on your OK.
-3. When you are done: "open the pull request". Claude follows the project's rules for pull requests, finds your Jira task or drafts one for you to approve, and attaches your videos and screenshots to it. The pull request gets only text and links.
+3. When you are done: "open the pull request". Claude follows the project's rules for pull requests, finds your Jira task or drafts one for you to approve, puts every contract into it and attaches your videos and screenshots. Then it opens a clean pull request for developers: what was done, what to wire, the same contracts, the link to the task. Only text.
 
 Just want to look at the app? `/ards-open <link>`. Lost? Ask "where am I?".
+
+### How it can work: examples
+
+- **One change.** `/ards-design <link> replace the checkboxes above the agents list with a Filters button that opens a drawer` → look at it in the built-in browser → "yes" → "open the pull request". Result: a Jira task with the contract, a pull request with the task key in its title.
+- **Several changes, one pull request.** "add a Billing menu item" → "yes" → "change the accent colour" → "yes" → "open the pull request". Two contracts, two commits, one task, one pull request.
+- **With a video.** After "yes", `/ards-record`. The video is attached to the Jira task; the pull request links to it.
+- **Your task already exists.** "open the pull request, task PCP-1234". The contracts go into that task as one comment.
+- **A developer's turn.** `/ards-code-review <pull request link>` after wiring the real data: PASS or FAIL for each contract.
 
 You need access to the project on GitHub. ARDS works with GitHub only, in the Claude desktop app.
 
@@ -62,7 +72,7 @@ There is nothing to set up first. You do not need to type the commands exactly.
 
 ## The project's pull request rules
 
-Projects have their own rules: a Jira key in the title, a link to the task in the description, a template, hooks that run tests. ARDS does not bring any rules of its own: `/ards-pr` reads the project's and follows them. If a Jira task is needed, it asks whether you have one; if not, it drafts the task from your changes and creates it only on your yes (through the Atlassian connector in Claude). Hooks are never skipped. Videos and screenshots are attached to the Jira task, never uploaded into the pull request; the description links to them.
+Projects have their own rules: a Jira key in the title, a link to the task in the description, a template, hooks that run tests. ARDS does not bring any rules of its own: `/ards-pr` reads the project's and follows them. Every batch also gets one Jira task: `/ards-pr` asks whether you have one; if not, it drafts the task from your changes and creates it only on your yes (through the Atlassian connector in Claude). The task carries every contract in full; when a contract changes, the task is updated too. Hooks are never skipped. Videos and screenshots are attached to the Jira task, never uploaded into the pull request; the description links to them.
 
 ## Words used here
 
@@ -180,7 +190,7 @@ If the project was connected with an older ARDS and has an `.ards/` folder in th
 | --- | --- |
 | `git` | everything |
 | `gh`, signed in to GitHub | downloading projects, opening pull requests |
-| the Atlassian connector in Claude (optional) | finding or creating the Jira task a project's rules require |
+| the Atlassian connector in Claude | finding or creating the batch's Jira task, putting the contracts in it and attaching videos and screenshots |
 | the project's own tools (Node, pnpm…) | installing and starting the app; Claude says what is missing |
 | a browser tool in the session (the built-in browser of the Claude desktop app is enough) | opening the running app and walking the scenarios |
 | `agent-browser` and `ffmpeg` | only `/ards-record`: recording the video |
