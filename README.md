@@ -12,7 +12,7 @@ ARDS is a Claude Code plugin for designers and PMs. You describe a change to the
    /ards-design https://github.com/newo-ai/white-label-frontend replace the log-out button with a menu item
    ```
    Claude downloads the project (or opens the copy you already have), brings it up to date with production, installs what it needs, starts the app and makes the change. The first time it proposes a folder for your projects (`~/Downloads/ARDS`) and creates it on your OK.
-3. When you are done: "open the pull request". Claude follows the project's rules for pull requests and, if they need a Jira task, finds yours or drafts one for you to approve.
+3. When you are done: "open the pull request". Claude follows the project's rules for pull requests, finds your Jira task or drafts one for you to approve, and attaches your videos and screenshots to it. The pull request gets only text and links.
 
 Just want to look at the app? `/ards-open <link>`. Lost? Ask "where am I?".
 
@@ -45,8 +45,8 @@ To try a local copy without installing: `claude --plugin-dir /path/to/ARDS`.
 | Step | Who | Type | What happens |
 | --- | --- | --- | --- |
 | 1 | designer / PM | `/ards-design <link>` and the change, e.g. "replace the checkboxes above the agents list with a Filters button that opens a drawer" | Claude opens the project, makes the change with sample data, checks it did not break other screens, shows it in the running app and writes the contract. On your "yes" it saves the change. Repeat for the next change |
-| 2 | designer / PM | `/ards-record` (optional) | Claude records a video of the change and saves it outside the project, in a folder you name once (the first time it may ask to install `agent-browser`) |
-| 3 | designer / PM | `/ards-pr` or "open the pull request" | Claude checks all your changes together, follows the project's pull request rules (Jira task included) and opens **one** pull request: the code in its commits, the contracts and video links in its description |
+| 2 | designer / PM | `/ards-record` (optional) | Claude records a video of the change; it goes to the Jira task as an attachment, never into the pull request (the first time it may ask to install `agent-browser`) |
+| 3 | designer / PM | `/ards-pr` or "open the pull request" | Claude checks all your changes together, follows the project's pull request rules (Jira task included) and opens **one** pull request: the code in its commits, and only text in its description — the contracts, the link to the Jira task and links to the videos and screenshots attached there |
 | 4 | developer | wires the real data, then `/ards-code-review <pull request link>` | Claude opens the pull request's branch, checks every replacement, walks every scenario on the real app and checks that nothing broke elsewhere. Verdict: PASS or FAIL for each change |
 
 There is nothing to set up first. You do not need to type the commands exactly.
@@ -62,7 +62,7 @@ There is nothing to set up first. You do not need to type the commands exactly.
 
 ## The project's pull request rules
 
-Projects have their own rules: a Jira key in the title, a link to the task in the description, a template, hooks that run tests. ARDS does not bring any rules of its own: `/ards-pr` reads the project's and follows them. If a Jira task is needed, it asks whether you have one; if not, it drafts the task from your changes and creates it only on your yes (through the Atlassian connector in Claude). Hooks are never skipped.
+Projects have their own rules: a Jira key in the title, a link to the task in the description, a template, hooks that run tests. ARDS does not bring any rules of its own: `/ards-pr` reads the project's and follows them. If a Jira task is needed, it asks whether you have one; if not, it drafts the task from your changes and creates it only on your yes (through the Atlassian connector in Claude). Hooks are never skipped. Videos and screenshots are attached to the Jira task, never uploaded into the pull request; the description links to them.
 
 ## Words used here
 
@@ -130,7 +130,7 @@ You rarely change one thing. Everything you make until you say "open the pull re
 
 - **One branch**, `design/<name>`, started from fresh production. Claude asks for the name once.
 - **One commit per change**: its code and sample data; the commit message names its contract. Saved on your computer when you approve the change; nothing is sent anywhere yet.
-- **One pull request**, opened by `/ards-pr`. Its description lists every change, what was replaced, what was checked on other screens, what the developer must connect, links to the videos, and every contract in full.
+- **One pull request**, opened by `/ards-pr`. Its description lists every change, what was replaced, what was checked on other screens, what the developer must connect, links to the Jira task and to the videos and screenshots attached there, and every contract in full.
 - **After the pull request** your next change starts a new batch from production; its pull request holds only the new changes.
 - **If one change fails the review**, `/ards-pr` can move it to its own pull request, so the rest can be merged.
 
@@ -156,7 +156,7 @@ Changing the log-out button by editing the project's shared `Button` would chang
 4. **Sample data must go before the merge.** The review does not pass while any file still uses a sample file.
 5. **Contracts belong to designers.** Only the designer who opened the pull request edits the contracts in its description; the review checks the edit history. If a contract is wrong, it goes back to the designer; it is never edited to make a review pass.
 6. **A person decides.** Claude asks before every commit, push and pull request. The review's verdict is a recommendation; merging stays with a person.
-7. **Nothing of ARDS in the repository.** The pull request holds only the project's code. A file under `.ards/`, a contract, video or report in a commit fails the check.
+7. **Nothing of ARDS in the repository, nothing but text in the pull request.** The pull request holds only the project's code and a text description; videos and screenshots are attachments of the Jira task, linked from the description. A file under `.ards/`, a contract, video or report in a commit fails the check.
 
 ## What appears in your project
 
@@ -165,12 +165,12 @@ Nothing but the code of your changes. Everything else stays on your computer, in
 ```
 .git/ards/
   <batch>/contracts/<id>.md     contracts of a batch while you work
-  <batch>/recordings/<id>.mp4   videos (a copy goes to the folder you name)
+  <batch>/recordings/           videos and screenshots until they are attached to the Jira task
   library/                      contracts read from earlier pull requests
   reports/, tmp/                review report, pull request text, screenshots
 ```
 
-Settings (how the app starts, its address, the base branch, the video folder) are kept in the project's local git config (`git config ards.devUrl` and so on). To change one, just tell Claude.
+Settings (how the app starts, its address, the base branch, the batch's Jira task) are kept in the project's local git config (`git config ards.devUrl` and so on). To change one, just tell Claude.
 
 If the project was connected with an older ARDS and has an `.ards/` folder in the repository, Claude offers once to move it out and remove it in its own commit.
 
@@ -184,7 +184,6 @@ If the project was connected with an older ARDS and has an `.ards/` folder in th
 | the project's own tools (Node, pnpm…) | installing and starting the app; Claude says what is missing |
 | a browser tool in the session (the built-in browser of the Claude desktop app is enough) | opening the running app and walking the scenarios |
 | `agent-browser` and `ffmpeg` | only `/ards-record`: recording the video |
-| a folder synced to your company's approved storage (optional) | only `/ards-record`: where videos go so the pull request can link them |
 
 If `agent-browser` is missing, `/ards-record` offers to install it (`npm install -g agent-browser`) and does so on your yes. It goes onto your computer, not into the project. Without a browser tool, scenarios are reported as SKIPPED and a review cannot pass.
 

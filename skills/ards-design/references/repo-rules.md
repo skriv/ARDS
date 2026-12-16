@@ -38,4 +38,16 @@ When the rules need a ticket:
 4. Put the key and the link into the title and description exactly as the rules say. Never invent a key.
 5. After the pull request opens, offer to add a comment with its link to the task; add it only on the user's yes.
 
-Creating a task, commenting on it and opening the pull request are each actions for other people to see: each needs its own yes.
+Remember the task for the batch: `git config branch.<batch branch>.ardsJira <KEY-n>`.
+
+## Videos and screenshots go to the Jira task
+
+Nothing but text goes into a pull request. Every video of the batch (`/ards-record`) and the screenshots that show the change — the changed screens, and the before-and-after pairs of the check outside the flows ([impact.md](impact.md)) when they show a difference — are **attached to the batch's Jira task**, and the pull request links to them there.
+
+1. The task must exist (above). Without a tracker, or without the Atlassian connector, keep the files in `.git/ards/<batch>/` and tell the user to attach them to the task by hand; the pull request then links to the task only.
+2. Name files so they can be told apart: `<contract id>.mp4`, `<contract id>-<screen>.png`, `<screen>-before.png` / `<screen>-after.png`.
+3. Ask once for the whole set: "Attach N files to <KEY-n>? (list)". On yes, attach each with the Atlassian connector's attachment upload (it gives a command that uploads the file, then attaches it to the task).
+4. Read the task's attachments (`getJiraIssue` with the `attachment` field) and write each file's link on the first line of `.git/ards/<batch>/recordings/<file>.link`: `https://<site>/rest/api/3/attachment/content/<attachment id>`. The links open only for people signed in to Jira — that is intended.
+5. Before attaching, look at every file: only sample or test data, never real customer data, never a secret on screen. If in doubt, do not attach; tell the user.
+
+Creating a task, attaching files, commenting on it and opening the pull request are each actions for other people to see: each needs its own yes.

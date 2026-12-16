@@ -63,9 +63,9 @@ Title: as the project's rules require ([repo-rules.md](repo-rules.md)); with no 
 ```markdown
 This pull request carries N design changes, one commit each, in the order they were made. Their contracts are at the end of this description.
 
-| # | Change | Contract | Video |
+| # | Change | Contract | Video in Jira |
 | --- | --- | --- | --- |
-| 1 | <name> · v<N> | [<id>](#contract-<id>) | the link from `.git/ards/<batch>/recordings/<id>.link`, or — |
+| 1 | <name> · v<N> | [<id>](#contract-<id>) | the attachment link from `.git/ards/<batch>/recordings/<id>.mp4.link`, or — |
 
 ## What changed
 ### 1. <name> · v<N>
@@ -76,7 +76,7 @@ This pull request carries N design changes, one commit each, in the order they w
 <the contract's `## Replaced` section>
 
 ## Checked outside the flows
-<every contract's `## Affected`, and the result of the before-and-after and old-contract checks ([impact.md](impact.md))>
+<every contract's `## Affected`, and the result of the before-and-after and old-contract checks ([impact.md](impact.md)), with links to the screenshots attached to the Jira task>
 
 ## What the developer wires
 Sample data first: every sample file listed here must be replaced before the review can pass.
@@ -97,4 +97,4 @@ Run `/ards-code-review` after wiring: it walks every scenario of every contract 
 <!-- /ards:contract -->
 ```
 
-A contract never goes into the repository; this description is where it is published.
+A contract never goes into the repository; this description is where it is published. The description is text only: no uploaded images or videos — those are attachments of the Jira task, linked from here ([repo-rules.md](repo-rules.md)).
