@@ -24,7 +24,7 @@ This copy of ARDS is version **0.4.0**. Once a day (remember the date in `git co
 
 Read each with `git config --get ards.<name>`. When it is missing, find it, tell the user in one line what you found, and save it with `git config ards.<name> "<value>"`:
 
-- **`devCommand` and `devUrl`**: how the app starts for development and the address it opens at — from the project's README, its run scripts, its dev server config. If you cannot tell, ask once; do not guess. The first time you open `devUrl`, check it is really this project; if another app answers, find the right address.
+- **`devCommand` and `devUrl`**: how the app starts for development and the address it opens at — from the project's run scripts and dev server config first, then its README (a README can be out of date: a command it names must exist in the scripts). In a monorepo with several apps, pick the one the request is about and ask if unclear. If you cannot tell, ask once; do not guess. The first time you open `devUrl`, check it is really this project; if another app answers, find the right address.
 - **`baseBranch`**: `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`, otherwise `main`.
 - **`videoDir`**: only `/ards-record` needs it (see that skill).
 

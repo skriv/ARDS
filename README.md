@@ -11,7 +11,7 @@ ARDS is a Claude Code plugin for designers and PMs. You describe a change to the
    ```
    /ards-design https://github.com/newo-ai/white-label-frontend replace the log-out button with a menu item
    ```
-   Claude downloads the project (or opens the copy you already have), brings it up to date with production, installs what it needs, starts the app and makes the change. The first time it asks where to keep your projects.
+   Claude downloads the project (or opens the copy you already have), brings it up to date with production, installs what it needs, starts the app and makes the change. The first time it proposes a folder for your projects (`~/Downloads/ARDS`) and creates it on your OK.
 3. When you are done: "open the pull request". Claude follows the project's rules for pull requests and, if they need a Jira task, finds yours or drafts one for you to approve.
 
 Just want to look at the app? `/ards-open <link>`. Lost? Ask "where am I?".
@@ -53,7 +53,7 @@ There is nothing to set up first. You do not need to type the commands exactly.
 
 ## Opening a project
 
-- **Where projects live:** one folder you choose the first time (suggested: `~/ARDS Projects`), as `<folder>/<owner>/<repo>`.
+- **Where projects live:** one folder, proposed and created the first time (`~/Downloads/ARDS` unless you name another), as `<folder>/<owner>/<repo>`.
 - **Already downloaded:** Claude reuses it and never overwrites your unsaved work.
 - **Production moves on:** every time you start, Claude pulls in the latest production changes. With an open pull request it asks first. If production changed the same place you did, Claude explains it in plain words and shows how to combine them.
 - **Dependencies:** installed exactly as the project locks them, without asking; nothing is added.

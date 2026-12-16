@@ -10,7 +10,7 @@ A PM or designer should only have to give a link and say what they want. Everyth
 
 ## 2. Where projects live
 
-`git config --global --get ards.projectsDir`. When it is not set, ask once: "Where should I keep your projects? I suggest `~/ARDS Projects`." Save the answer with `git config --global ards.projectsDir "<path>"`. A project lives in `<projectsDir>/<owner>/<repo>`; no other list is kept.
+`git config --global --get ards.projectsDir`. When it is not set, propose a ready folder instead of asking an open question: "I'll keep your projects in `~/Downloads/ARDS` — OK, or another folder?" On OK (or another path), create the folder (`mkdir -p`) and save it with `git config --global ards.projectsDir "<full path>"`. Never use a folder inside another git project. A project lives in `<projectsDir>/<owner>/<repo>`; no other list is kept.
 
 ## 3. Get it
 
@@ -21,7 +21,7 @@ A PM or designer should only have to give a link and say what they want. Everyth
 
 ## 4. Open it
 
-Only the Claude desktop app is supported. Move this session to the project folder (the app's change-directory tool when it is available). If the session cannot move, start a new session in that folder and tell the user to open it — one click — and stop here; the new session continues.
+Only the Claude desktop app is supported. Move this session to the project folder with the app's change-directory tool: the move takes effect when the current turn ends, so until then use the project's full path in every command. If the tool is not there or the user declines, start a new session in that folder and tell the user to open it — one click — and stop here; the new session continues.
 
 ## 5. Bring it up to date with production
 
@@ -47,6 +47,7 @@ If the lock file (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lockb
 Many apps need a `.env` file or keys to start.
 
 - The project starts without them (mocks, a demo mode, an `.env.example` with safe values the README says to copy): use that.
+- **The project has Storybook** (or a similar component workbench with mock data): it usually needs no secrets. Use it to show and check components and widgets while the app itself cannot start; say plainly that it is the workbench, not the app. Stories that mock the network with a service worker (MSW) fail in the desktop app's built-in browser ("Failed to register the Service Worker"); open them with `agent-browser` or Claude in Chrome instead.
 - It needs real secrets: never search for them, invent them or ask for them in the chat. Tell the user: "To start the app, you need the `.env` file. Ask a developer for it (through the password manager) and put it in `<full path of the project folder>`." Never read it, print it or commit it.
 - Until then, the work goes on: build the change on sample data, run the project's build, type checks and tests, but do not open the app. Say in the contract's Verification and in the pull request: "scenarios not checked in the app: no `.env`".
 - The first time this happens in a project, give the user a ready message for the developers: "So that designers and PMs can run the project, please add a demo mode without the backend, or an `.env.example` with test keys." The user sends it; never send it yourself.
@@ -54,6 +55,8 @@ Many apps need a `.env` file or keys to start.
 ## 8. Start the app
 
 Start `ards.devCommand` if nothing answers at `ards.devUrl`; restart it after an update changed the project. Open `devUrl` in the browser, on the screen the request is about.
+
+An answer from the server is not a working app. After opening, look at the page and the browser console: a blank page or an error at start-up (for example "requires a non-empty partnerIdn", a missing `VITE_…`/`NEXT_PUBLIC_…` value) means missing configuration — go to section 7. Never tell the user the app is open when it shows nothing.
 
 ## 9. Where am I
 
