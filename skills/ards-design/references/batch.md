@@ -76,11 +76,13 @@ Sample data first: every sample file listed here must be replaced before the rev
 
 ## Checked
 - Scenarios walked in the app: <N of M per contract; which need the real backend>
+- Tests: <the tests added or updated, by scenario ID; "look only, no change in behaviour" when none were needed>
+- Project checks: <which ran and the result>
 - Other screens: <"nothing outside the flows changed", or what was checked and the result>
 - Videos and screenshots (attached to <KEY-n>): [<id> video](<link>), [<screen> before/after](<link>)
 
 ## Review
-After wiring, run `/ards-code-review`: it walks every scenario below on the wired app and gives a verdict per contract. The contracts belong to the designer — do not edit them; if one is wrong, ask the designer.
+The scenarios below are how each flow must work. Those that run without the backend are covered by tests in this pull request; the rest are listed under "Tests to add after wiring" in What to wire. <only when a sample file or logic is left to wire: "The automated review will stay red until the sample data is replaced and the logic is wired; that is expected."> The contracts belong to the designer — do not edit them; if one is wrong, ask the designer.
 
 ## Contracts
 <details>
@@ -95,3 +97,5 @@ After wiring, run `/ards-code-review`: it walks every scenario below on the wire
 
 
 A contract never goes into the repository; this description is where it is published. The description is text only: no uploaded images or videos — those are attachments of the Jira task, linked from here ([repo-rules.md](repo-rules.md)).
+
+**Writing it again** (a later fix, a contract moved out): read the current description first (`gh pr view <number> --json body --jq .body`) and replace only the part ARDS wrote. Keep every block another tool manages, as it is and where it is — text between a pair of HTML comment markers that is not `ards:contract` (an automated review's verdict, for example `<!-- newo-review start -->` … `<!-- newo-review end -->`), and anything the project's template or bots added. Never write such a marker of another tool yourself.

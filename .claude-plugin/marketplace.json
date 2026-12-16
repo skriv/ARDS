@@ -5,7 +5,7 @@
     {
       "name": "ards",
       "source": "./",
-      "description": "Skills for designers and PMs: change the UI of any project, get a contract for every change, review the developer's work against it. No setup step, no scripts, no files in your repository."
+      "description": "Skills for designers and PMs: change the UI of any project, get a contract for every change, code and tests that meet the project's own rules. No setup step, no scripts, no files in your repository."
     }
   ]
 }

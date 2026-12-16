@@ -1,6 +1,6 @@
 # ARDS — Agentic Ready Design System
 
-ARDS is a Claude Code plugin for designers and PMs. You describe a change to the interface in your own words, Claude makes it in the project's code, and writes a **contract**: what was replaced and how it must work. A developer then connects the real data, and Claude checks their work against the contract.
+ARDS is a Claude Code plugin for designers and PMs. You describe a change to the interface in your own words, Claude makes it in the project's code, and writes a **contract**: what was replaced and how it must work. The code and its tests follow the project's own rules, so the project's review can pass a pull request that only changes the interface; where real data is needed, a developer connects it in the same pull request.
 
 **ARDS is only a set of skills.** No scripts, no packages, no demo app, no setup step. It adds **no file of its own to your repository** and works with any project: any framework, any component library.
 
@@ -24,7 +24,7 @@ Just want to look at the app? `/ards-open <link>`. Lost? Ask "where am I?".
 - **Several changes, one pull request.** "add a Billing menu item" → "yes" → "change the accent colour" → "yes" → "open the pull request". Two contracts, two commits, one task, one pull request.
 - **With a video.** After "yes", `/ards-record`. The video is attached to the Jira task; the pull request links to it.
 - **Your task already exists.** "open the pull request, task PCP-1234". The contracts go into that task as one comment.
-- **A developer's turn.** `/ards-code-review <pull request link>` after wiring the real data: PASS or FAIL for each contract.
+- **A developer's turn.** No ARDS command: the pull request goes to the project's own review at once. An interface-only change should pass it; where sample data or logic is left, the developer wires it in the same pull request and the review runs again.
 
 You need access to the project on GitHub. ARDS works with GitHub only, in the Claude desktop app.
 
@@ -42,7 +42,7 @@ Pick one.
 
 To update: `/plugin marketplace update ards`, then `/plugin update ards@ards`, and restart.
 
-**C. Skills, by hand.** Download ARDS as a ZIP from GitHub, unpack it, and copy all five folders from `skills/` (`ards-design`, `ards-open`, `ards-pr`, `ards-record`, `ards-code-review`) into `~/.claude/skills/`, together — they refer to each other. Restart Claude Code. To update: download again and replace the folders.
+**C. Skills, by hand.** Download ARDS as a ZIP from GitHub, unpack it, and copy all four folders from `skills/` (`ards-design`, `ards-open`, `ards-pr`, `ards-record`) into `~/.claude/skills/`, together — they refer to each other. Restart Claude Code. To update: download again and replace the folders.
 
 With B and C, ARDS tells you once a day when a newer version is out.
 
@@ -54,10 +54,10 @@ To try a local copy without installing: `claude --plugin-dir /path/to/ARDS`.
 
 | Step | Who | Type | What happens |
 | --- | --- | --- | --- |
-| 1 | designer / PM | `/ards-design <link>` and the change, e.g. "replace the checkboxes above the agents list with a Filters button that opens a drawer" | Claude opens the project, makes the change with sample data, checks it did not break other screens, shows it in the running app and writes the contract. On your "yes" it saves the change. Repeat for the next change |
+| 1 | designer / PM | `/ards-design <link>` and the change, e.g. "replace the checkboxes above the agents list with a Filters button that opens a drawer" | Claude opens the project, makes the change by the project's code rules (with sample data where real data is needed), writes tests when the change alters behaviour, runs the project's checks, checks it did not break other screens, shows it in the running app and writes the contract. On your "yes" it saves the change. Repeat for the next change |
 | 2 | designer / PM | `/ards-record` (optional) | Claude records a video of the change; it goes to the Jira task as an attachment, never into the pull request (the first time it may ask to install `agent-browser`) |
 | 3 | designer / PM | `/ards-pr` or "open the pull request" | Claude checks all your changes together, follows the project's pull request rules (Jira task included) and opens **one** pull request: the code in its commits, and only text in its description — the contracts, the link to the Jira task and links to the videos and screenshots attached there |
-| 4 | developer | wires the real data, then `/ards-code-review <pull request link>` | Claude opens the pull request's branch, checks every replacement, walks every scenario on the real app and checks that nothing broke elsewhere. Verdict: PASS or FAIL for each change |
+| 4 | developer | nothing for an interface-only change; otherwise wires the real data in the same pull request | The project's own review runs as soon as the pull request opens and again after each push. ARDS has no review of its own |
 
 There is nothing to set up first. You do not need to type the commands exactly.
 
@@ -142,7 +142,7 @@ You rarely change one thing. Everything you make until you say "open the pull re
 - **One commit per change**: its code and sample data; the commit message names its contract. Saved on your computer when you approve the change; nothing is sent anywhere yet.
 - **One pull request**, opened by `/ards-pr`. Its description lists every change, what was replaced, what was checked on other screens, what the developer must connect, links to the Jira task and to the videos and screenshots attached there, and every contract in full.
 - **After the pull request** your next change starts a new batch from production; its pull request holds only the new changes.
-- **If one change fails the review**, `/ards-pr` can move it to its own pull request, so the rest can be merged.
+- **If the review holds up one change**, `/ards-pr` can move it to its own pull request, so the rest can be merged.
 
 Claude does all of this with plain `git` and `gh`. Details: [batch.md](skills/ards-design/references/batch.md).
 
@@ -156,28 +156,29 @@ Changing the log-out button by editing the project's shared `Button` would chang
 4. **Old contracts are a test suite**: contracts from earlier pull requests whose files the change touches are walked again.
 5. **The project's own tests**, Storybook or visual tests run too, if the project has them.
 
-`/ards-design` does this before saving a change, `/ards-pr` for the whole batch, and `/ards-code-review` again on the wired app. Details: [impact.md](skills/ards-design/references/impact.md).
+`/ards-design` does this before saving a change, and `/ards-pr` for the whole batch. Details: [impact.md](skills/ards-design/references/impact.md).
 
 ## Rules ARDS keeps
 
-1. **The project is what it is.** The change is made with the components and styles the project already has.
-2. **No new dependencies.** A design change never adds a package or library. The review fails if it does.
+1. **The project is what it is.** The change is made with the components and styles the project already has, by the project's own code rules (its `CLAUDE.md`, `AGENTS.md` and the rule files they point to).
+2. **No new dependencies.** A design change never adds a package or library.
 3. **Interface, not business logic.** The designer's change covers what is seen and clicked: layout, text, open and closed states, navigation entries. Loading and saving data, permissions and API calls are the developer's; everything they must connect is listed in `Integration`.
-4. **Sample data must go before the merge.** The review does not pass while any file still uses a sample file.
-5. **Contracts belong to designers.** Only the designer who opened the pull request edits the contracts in its description; the review checks the edit history. If a contract is wrong, it goes back to the designer; it is never edited to make a review pass.
-6. **A person decides.** Claude asks before every commit, push and pull request. The review's verdict is a recommendation; merging stays with a person.
-7. **Nothing of ARDS in the repository, nothing but text in the pull request.** The pull request holds only the project's code and a text description; videos and screenshots are attachments of the Jira task, linked from the description. A file under `.ards/`, a contract, video or report in a commit fails the check.
+4. **A change in behaviour comes with tests.** When the change alters how the interface behaves (a menu, keyboard use, what is disabled or shown), Claude writes the tests in the project's style and updates existing tests the change touches. Tests that need real data or the backend are listed for the developer.
+5. **Sample data must go before the merge.** The developer replaces every sample file when wiring; the project's review will not pass while one is still used.
+6. **Contracts belong to designers.** Only the designer who opened the pull request edits the contracts in its description. If a contract is wrong, it goes back to the designer.
+7. **A person decides.** Claude asks before every commit, push and pull request; merging stays with a person.
+8. **Nothing of ARDS in the repository, nothing but text in the pull request.** The pull request holds only the project's code and a text description; videos and screenshots are attachments of the Jira task, linked from the description. When ARDS writes the description again, it keeps every block another tool put there (an automated review's verdict, for example).
 
 ## What appears in your project
 
-Nothing but the code of your changes. Everything else stays on your computer, inside the project's `.git` folder, which is never pushed:
+Nothing but the code of your changes and their tests. Everything else stays on your computer, inside the project's `.git` folder, which is never pushed:
 
 ```
 .git/ards/
   <batch>/contracts/<id>.md     contracts of a batch while you work
   <batch>/recordings/           videos and screenshots until they are attached to the Jira task
   library/                      contracts read from earlier pull requests
-  reports/, tmp/                review report, pull request text, screenshots
+  reports/, tmp/                pull request text, screenshots
 ```
 
 Settings (how the app starts, its address, the base branch, the batch's Jira task) are kept in the project's local git config (`git config ards.devUrl` and so on). To change one, just tell Claude.
@@ -195,10 +196,11 @@ If the project was connected with an older ARDS and has an `.ards/` folder in th
 | a browser tool in the session (the built-in browser of the Claude desktop app is enough) | opening the running app and walking the scenarios |
 | `agent-browser` and `ffmpeg` | only `/ards-record`: recording the video |
 
-If `agent-browser` is missing, `/ards-record` offers to install it (`npm install -g agent-browser`) and does so on your yes. It goes onto your computer, not into the project. Without a browser tool, scenarios are reported as SKIPPED and a review cannot pass.
+If `agent-browser` is missing, `/ards-record` offers to install it (`npm install -g agent-browser`) and does so on your yes. It goes onto your computer, not into the project. Without a browser tool, Claude says plainly that the scenarios were not walked in the app.
 
 ## Limits
 
-- All checks are done by Claude following the skills, not by a script. The review's report is written to `.git/ards/reports/review.md` on the developer's computer.
-- A contract lives in the pull request description, so anyone with write access could edit it; the review catches it from the edit history. Contracts not yet in a pull request exist only on the designer's computer: deleting the project folder loses them.
+- ARDS's own checks are done by Claude following the skills, not by a script; the pull request's verdict is the project's own review.
+- The project's review is its own: ARDS writes to its rules but cannot promise a pass, especially from an automated reviewer.
+- A contract lives in the pull request description, so anyone with write access could edit it. Contracts not yet in a pull request exist only on the designer's computer: deleting the project folder loses them.
 - The before-and-after check compares screenshots by eye, not pixel by pixel, and covers the screens the impact map finds.
