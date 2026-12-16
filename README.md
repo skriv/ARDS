@@ -32,9 +32,9 @@ You need access to the project on GitHub. ARDS works with GitHub only, in the Cl
 
 Pick one.
 
-**A. From your organisation (simplest).** If your admin added ARDS to the organisation's plugins: in Claude, open the plugins list, find ARDS and turn it on. Restart Claude Code. Updates come by themselves.
+**A. From your organisation (simplest).** If your admin added ARDS to the organisation's plugins: in Claude, open the plugins list, find ARDS and turn it on. Restart Claude Code once, so it loads the new commands. Updates come by themselves.
 
-**B. Plugin from the marketplace.** You need access to the `skriv/ARDS` repository. In Claude Code:
+**B. Plugin from the marketplace.** `skriv/ARDS` is public. In Claude Code:
 
 ```
 /plugin install ards --marketplace skriv/ARDS
