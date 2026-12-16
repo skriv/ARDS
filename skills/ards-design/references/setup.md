@@ -9,7 +9,7 @@ ARDS has no setup step and puts **no file of its own into the repository**. Ever
 | A contract while its batch is open | `.git/ards/<batch>/contracts/<id>.md` | no |
 | A contract once the pull request is open | the pull request description, in an `ards:contract` block (below) | yes, as pull request text |
 | Videos and screenshots | `.git/ards/<batch>/recordings/`, then attached to the batch's Jira task ([repo-rules.md](repo-rules.md)) | as attachments of the Jira task; the pull request has only links |
-| Review report, pull request body, screenshots, base-branch worktree | `.git/ards/reports/`, `.git/ards/tmp/` | no |
+| Pull request body, screenshots, base-branch worktree | `.git/ards/reports/`, `.git/ards/tmp/` | no |
 | Contracts read from earlier pull requests | `.git/ards/library/<id>.md` (a cache) | no |
 | Settings | local git config: `ards.devCommand`, `ards.devUrl`, `ards.baseBranch`, `ards.demoCommand`, `ards.demoUrl`; the batch's task: `branch.<batch branch>.ardsJira` | no |
 | Which commit belongs to which contract | the commit message `Design: <what changed> (contract <id>)` | yes, as the commit message |
@@ -18,7 +18,7 @@ ARDS has no setup step and puts **no file of its own into the repository**. Ever
 
 ## Is ARDS up to date
 
-This copy of ARDS is version **0.5.1**. Once a day (remember the date in `git config --global ards.lastVersionCheck`), read the newest: `gh api repos/skriv/ARDS/contents/.claude-plugin/plugin.json --jq .content | base64 -d`, field `version`. If it is newer, say one line: "A new version of ARDS is out (X). Update?" — the plugin: `/plugin marketplace update ards` and `/plugin update ards@ards`; copied skills: download the ARDS ZIP again and replace the `ards-*` folders in `~/.claude/skills/`. If the check fails (no access, no network), say nothing. An organisation-managed plugin updates itself: skip the check if the user says so.
+This copy of ARDS is version **0.6.0**. Once a day (remember the date in `git config --global ards.lastVersionCheck`), read the newest: `gh api repos/skriv/ARDS/contents/.claude-plugin/plugin.json --jq .content | base64 -d`, field `version`. If it is newer, say one line: "A new version of ARDS is out (X). Update?" — the plugin: `/plugin marketplace update ards` and `/plugin update ards@ards`; copied skills: download the ARDS ZIP again and replace the `ards-*` folders in `~/.claude/skills/`. If the check fails (no access, no network), say nothing. An organisation-managed plugin updates itself: skip the check if the user says so.
 
 ## Is Jira connected
 
@@ -35,11 +35,11 @@ The user can change any of them by saying so; overwrite the git config value.
 
 ## The role
 
-The skill that was called is the role: `/ards-design`, `/ards-record` and `/ards-pr` work for a designer or PM; `/ards-code-review` works for a developer. Nothing is stored.
+Every ARDS skill works for a designer or PM. A developer needs no ARDS skill: they wire the pull request and the project's own review judges it. Nothing is stored.
 
 ## Who may change a contract
 
-A contract belongs to the designer who opened its pull request. Before the pull request it exists only on their computer. After, it is the `ards:contract` block in the description, and only the pull request's author edits it. `/ards-code-review` checks the description's edit history; a developer never edits an `ards:contract` block. If a contract is wrong, it goes back to the designer.
+A contract belongs to the designer who opened its pull request. Before the pull request it exists only on their computer. After, it is the `ards:contract` block in the description, and only the pull request's author edits it; a developer never edits an `ards:contract` block. If a contract is wrong, it goes back to the designer.
 
 ## Contracts in the pull request description
 
