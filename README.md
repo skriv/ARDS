@@ -4,7 +4,7 @@ ARDS is a Claude Code plugin for designers and PMs. You describe a change to the
 
 **ARDS is only a set of skills.** No scripts, no packages, no demo app, no setup step. It adds **no file of its own to your repository** and works with any project: any framework, any component library.
 
-**PM guide (in Russian, step by step):** [ARDS для PM](https://claude.ai/artifact/XRoKdQLFBHPuhJnPayrh32): one-time setup, the one line to start, the whole path, what you get, example requests, rules. It is shared inside Newo only.
+**PM guide, step by step:** [ARDS for PMs](https://claude.ai/artifact/XRoKdQLFBHPuhJnPayrh32): one-time setup, the one line to start, the whole path, what you get, example requests, rules. It is shared inside Newo only.
 
 ## For a PM: three steps
 
