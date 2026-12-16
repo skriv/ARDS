@@ -1,6 +1,6 @@
 # Setup on the fly
 
-ARDS has no setup step and puts **no file of its own into the repository**. Every skill starts by working out what it needs, here, and remembers it only on this computer. Read this before anything else.
+ARDS has no setup step and puts **no file of its own into the repository**. Every skill starts by working out what it needs, here, and remembers it only on this computer. Read this before anything else, then [open-project.md](open-project.md): finding, downloading, updating and starting the project.
 
 ## What lives where
 
@@ -15,6 +15,10 @@ ARDS has no setup step and puts **no file of its own into the repository**. Ever
 | Which commit belongs to which contract | the commit message `Design: <what changed> (contract <id>)` | yes, as the commit message |
 
 `<batch>` is the batch branch's name without `design/` (batch.md), so each batch keeps its own contracts and videos; `reports`, `tmp` and `library` are not batch names. `.git/ards/` is `$(git rev-parse --git-common-dir)/ards/`: inside the git folder, so it is never committed or pushed and needs no `.gitignore` line. Never write an ARDS file anywhere else in the project, and never commit one.
+
+## Is ARDS up to date
+
+This copy of ARDS is version **0.4.0**. Once a day (remember the date in `git config --global ards.lastVersionCheck`), read the newest: `gh api repos/skriv/ARDS/contents/.claude-plugin/plugin.json --jq .content | base64 -d`, field `version`. If it is newer, say one line: "A new version of ARDS is out (X). Update?" — the plugin: `/plugin marketplace update ards` and `/plugin update ards@ards`; copied skills: download the ARDS ZIP again and replace the `ards-*` folders in `~/.claude/skills/`. If the check fails (no access, no network), say nothing. An organisation-managed plugin updates itself: skip the check if the user says so.
 
 ## Work out the settings
 
@@ -52,7 +56,7 @@ To read them: `gh pr view <number> --json body --jq .body`, and take the text be
 Earlier contracts are needed for a new version of a flow and to re-check old flows when a shared file changes ([impact.md](impact.md)). Find them:
 
 1. Local: every `.git/ards/*/contracts/`.
-2. Pull requests: `gh pr list --state all --limit 500 --search "ards:contract in:body" --json number,state,mergedAt,headRefName,body`. Take every block. For each id, the current version is the highest `v` among **merged** pull requests, plus the one in an open pull request of the batch's parent chain (batch.md). Ignore closed, unmerged pull requests.
+2. Pull requests: `gh pr list --state all --limit 500 --search "ards:contract in:body" --json number,state,mergedAt,headRefName,body`. Take every block. For each id, the current version is the highest `v` among **merged** pull requests; a newer one in an open pull request is not merged yet — say so in one line, it does not block anything. Ignore closed, unmerged pull requests.
 3. Cache them as `.git/ards/library/<id>.md`, with the pull request number in a first-line comment.
 
 Without `gh`, or signed out, only local contracts are known; say so.

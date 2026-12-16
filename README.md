@@ -4,35 +4,65 @@ ARDS is a Claude Code plugin for designers and PMs. You describe a change to the
 
 **ARDS is only a set of skills.** No scripts, no packages, no demo app, no setup step. It adds **no file of its own to your repository** and works with any project: any framework, any component library.
 
+## For a PM: three steps
+
+1. **Install ARDS once** (any way below), and sign in to GitHub once: in the Terminal, `gh auth login`.
+2. In the Claude desktop app, type the link to the project and what to change:
+   ```
+   /ards-design https://github.com/newo-ai/white-label-frontend replace the log-out button with a menu item
+   ```
+   Claude downloads the project (or opens the copy you already have), brings it up to date with production, installs what it needs, starts the app and makes the change. The first time it asks where to keep your projects.
+3. When you are done: "open the pull request". Claude follows the project's rules for pull requests and, if they need a Jira task, finds yours or drafts one for you to approve.
+
+Just want to look at the app? `/ards-open <link>`. Lost? Ask "where am I?".
+
+You need access to the project on GitHub. ARDS works with GitHub only, in the Claude desktop app.
+
 ## Install
 
-In Claude Code:
+Pick one.
+
+**A. From your organisation (simplest).** If your admin added ARDS to the organisation's plugins: in Claude, open the plugins list, find ARDS and turn it on. Restart Claude Code. Updates come by themselves.
+
+**B. Plugin from the marketplace.** You need access to the `skriv/ARDS` repository. In Claude Code:
 
 ```
 /plugin install ards --marketplace skriv/ARDS
 ```
 
-To get a newer version later:
+To update: `/plugin marketplace update ards`, then `/plugin update ards@ards`, and restart.
 
-```
-/plugin marketplace update ards
-/plugin update ards@ards
-```
+**C. Skills, by hand.** Download ARDS as a ZIP from GitHub, unpack it, and copy all five folders from `skills/` (`ards-design`, `ards-open`, `ards-pr`, `ards-record`, `ards-code-review`) into `~/.claude/skills/`, together — they refer to each other. Restart Claude Code. To update: download again and replace the folders.
 
-Then restart Claude Code. To try a local copy without installing: `claude --plugin-dir /path/to/ARDS`.
+With B and C, ARDS tells you once a day when a newer version is out.
+
+**Command names.** As a plugin the commands are `/ards:ards-design`, `/ards:ards-pr`…; as copied skills they are `/ards-design`, `/ards-pr`…. Plain words work with both: "make a design change…", "open the pull request".
+
+To try a local copy without installing: `claude --plugin-dir /path/to/ARDS`.
 
 ## Quick start
 
-Open the project in Claude Code and type:
-
 | Step | Who | Type | What happens |
 | --- | --- | --- | --- |
-| 1 | designer / PM | `/ards-design` and the change, e.g. "replace the checkboxes above the agents list with a Filters button that opens a drawer" | Claude finds how the app is started (asks only if it cannot tell), makes the change with sample data, checks it did not break other screens, shows it in the running app and writes the contract. On your "yes" it saves the change. Repeat for the next change |
+| 1 | designer / PM | `/ards-design <link>` and the change, e.g. "replace the checkboxes above the agents list with a Filters button that opens a drawer" | Claude opens the project, makes the change with sample data, checks it did not break other screens, shows it in the running app and writes the contract. On your "yes" it saves the change. Repeat for the next change |
 | 2 | designer / PM | `/ards-record` (optional) | Claude records a video of the change and saves it outside the project, in a folder you name once (the first time it may ask to install `agent-browser`) |
-| 3 | designer / PM | `/ards-pr` or "open the pull request" | Claude checks all your changes together and opens **one** pull request: the code in its commits, the contracts and video links in its description |
-| 4 | developer | wires the real data, then `/ards-code-review` | Claude checks every replacement, walks every scenario on the real app and checks that nothing broke elsewhere. Verdict: PASS or FAIL for each change |
+| 3 | designer / PM | `/ards-pr` or "open the pull request" | Claude checks all your changes together, follows the project's pull request rules (Jira task included) and opens **one** pull request: the code in its commits, the contracts and video links in its description |
+| 4 | developer | wires the real data, then `/ards-code-review <pull request link>` | Claude opens the pull request's branch, checks every replacement, walks every scenario on the real app and checks that nothing broke elsewhere. Verdict: PASS or FAIL for each change |
 
-There is nothing to set up first. You do not need to type the commands exactly: "open the PR", "check it against the contract" work too.
+There is nothing to set up first. You do not need to type the commands exactly.
+
+## Opening a project
+
+- **Where projects live:** one folder you choose the first time (suggested: `~/ARDS Projects`), as `<folder>/<owner>/<repo>`.
+- **Already downloaded:** Claude reuses it and never overwrites your unsaved work.
+- **Production moves on:** every time you start, Claude pulls in the latest production changes. With an open pull request it asks first. If production changed the same place you did, Claude explains it in plain words and shows how to combine them.
+- **Dependencies:** installed exactly as the project locks them, without asking; nothing is added.
+- **Secrets:** if the app needs a `.env` file, Claude tells you to ask a developer for it. It never asks for secrets in the chat. Until you have it, you can still make changes; they are just not shown in the running app.
+- **Several PMs:** everyone works independently, each with their own pull requests. Each new batch starts from fresh production, so changes still waiting in your open pull requests are not in the app until they are merged.
+
+## The project's pull request rules
+
+Projects have their own rules: a Jira key in the title, a link to the task in the description, a template, hooks that run tests. ARDS does not bring any rules of its own: `/ards-pr` reads the project's and follows them. If a Jira task is needed, it asks whether you have one; if not, it drafts the task from your changes and creates it only on your yes (through the Atlassian connector in Claude). Hooks are never skipped.
 
 ## Words used here
 
@@ -98,10 +128,10 @@ If you change a flow that already has a contract, that contract gets the next ve
 
 You rarely change one thing. Everything you make until you say "open the pull request" is one batch:
 
-- **One branch**, `design/<name>`. Claude asks for the name once.
+- **One branch**, `design/<name>`, started from fresh production. Claude asks for the name once.
 - **One commit per change**: its code and sample data; the commit message names its contract. Saved on your computer when you approve the change; nothing is sent anywhere yet.
 - **One pull request**, opened by `/ards-pr`. Its description lists every change, what was replaced, what was checked on other screens, what the developer must connect, links to the videos, and every contract in full.
-- **After the pull request** the app on your computer still shows all your changes. Your next change starts a new batch on top of the old one; its pull request will hold only the new changes.
+- **After the pull request** your next change starts a new batch from production; its pull request holds only the new changes.
 - **If one change fails the review**, `/ards-pr` can move it to its own pull request, so the rest can be merged.
 
 Claude does all of this with plain `git` and `gh`. Details: [batch.md](skills/ards-design/references/batch.md).
@@ -149,7 +179,9 @@ If the project was connected with an older ARDS and has an `.ards/` folder in th
 | What | For |
 | --- | --- |
 | `git` | everything |
-| `gh`, signed in to GitHub | opening pull requests |
+| `gh`, signed in to GitHub | downloading projects, opening pull requests |
+| the Atlassian connector in Claude (optional) | finding or creating the Jira task a project's rules require |
+| the project's own tools (Node, pnpm…) | installing and starting the app; Claude says what is missing |
 | a browser tool in the session (the built-in browser of the Claude desktop app is enough) | opening the running app and walking the scenarios |
 | `agent-browser` and `ffmpeg` | only `/ards-record`: recording the video |
 | a folder synced to your company's approved storage (optional) | only `/ards-record`: where videos go so the pull request can link them |

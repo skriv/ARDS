@@ -5,7 +5,7 @@ description: Record a short video of an ARDS design change — the whole flow of
 
 # Record a change
 
-Recording is done with `agent-browser`, a browser command-line tool that records video, and `ffmpeg`. They live on the user's computer, not in the project: nothing is added to the project's dependencies. The video never goes into the repository: it is saved outside the project, and the pull request links to it. Read [../ards-design/references/setup.md](../ards-design/references/setup.md) first.
+Recording is done with `agent-browser`, a browser command-line tool that records video, and `ffmpeg`. They live on the user's computer, not in the project: nothing is added to the project's dependencies. The video never goes into the repository: it is saved outside the project, and the pull request links to it. Read [../ards-design/references/setup.md](../ards-design/references/setup.md) and [open-project.md](../ards-design/references/open-project.md) first; the request may come with a repository link.
 
 1. **Check the tools.** Run `agent-browser doctor --offline --quick`.
    - `agent-browser` is not installed: tell the user it is needed to record video and, on their yes, install it with `npm install -g agent-browser`. If the check then finds no Chrome, run `agent-browser install`.
