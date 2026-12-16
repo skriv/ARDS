@@ -57,7 +57,7 @@ There is nothing to set up first. You do not need to type the commands exactly.
 - **Already downloaded:** Claude reuses it and never overwrites your unsaved work.
 - **Production moves on:** every time you start, Claude pulls in the latest production changes. With an open pull request it asks first. If production changed the same place you did, Claude explains it in plain words and shows how to combine them.
 - **Dependencies:** installed exactly as the project locks them, without asking; nothing is added.
-- **No secrets needed:** if the app needs a `.env` file or a backend, Claude starts it the way the project's own end-to-end tests do — test settings and a simulated backend with sample data — and opens it in a browser window, already signed in. If the project has no such setup, it uses the project's Storybook. Only when neither exists does it tell you to ask a developer for the `.env` file. It never asks for secrets in the chat.
+- **No secrets needed:** if the app needs a `.env` file or a backend, Claude starts it the way the project's own end-to-end tests do — test settings and a simulated backend with sample data — and opens it right in Claude's built-in browser, next to the chat, already signed in — no second window. If the project has no such setup, it uses the project's Storybook. Only when neither exists does it tell you to ask a developer for the `.env` file. It never asks for secrets in the chat.
 - **Several PMs:** everyone works independently, each with their own pull requests. Each new batch starts from fresh production, so changes still waiting in your open pull requests are not in the app until they are merged.
 
 ## The project's pull request rules

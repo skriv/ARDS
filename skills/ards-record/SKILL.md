@@ -14,7 +14,7 @@ Recording is done with `agent-browser`, a browser command-line tool that records
 2. **Pick the contract:** the id the user names, or the one in `.git/ards/<batch>/contracts/` this batch is working on; if several fit, list them and ask.
 3. **Record the flow.** Start the app if it is not running (`ards.devCommand`), then:
    - `agent-browser skills get core --ref video-recording` for the current commands;
-   - `agent-browser set viewport 1280 800`, open `ards.devUrl` at the flow's first screen; in demo mode (`ards.demoCommand`, open-project.md section 7) attach to the demo window instead with `agent-browser connect <ards.demoPort>`;
+   - `agent-browser set viewport 1280 800`, open `ards.devUrl` at the flow's first screen; in demo mode (`ards.demoCommand`, open-project.md section 7) open `<ards.demoUrl>/__ards/login` first, which signs in and opens the app;
    - `agent-browser record start .git/ards/<batch>/recordings/<id>.mp4 --cursor`;
    - walk the scenarios in the contract's order, at a pace a person can follow (about a second between steps), using the pointer for clicks and the keyboard where a scenario says so; skip scenarios that need a forced failure unless the user asks for them;
    - `agent-browser record stop`.
