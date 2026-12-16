@@ -19,7 +19,7 @@ Write the map into the contract's `## Affected` section ([contract.md](contract.
 
 For each screen in `## Affected`, compare the base branch with the batch:
 
-1. Base: `git worktree add .git/ards/tmp/base origin/<base>` (production, as fetched), start the app there on a free port with `devCommand` (if it needs installed dependencies, a batch never changes them, so link the main copy's dependency folder into the worktree rather than installing), open the screen, take a screenshot. Hover, focus and, where the screen has them, disabled and pressed states of the affected element too. Your own working copy is not touched.
+1. Base: `git worktree add .git/ards/tmp/base origin/<base>` (production, as fetched), start the app there on a free port with `devCommand` (if it needs installed dependencies, a batch never changes them, so link the main copy's dependency folder into the worktree rather than installing), open the screen, take a screenshot. Hover, focus and, where the screen has them, disabled and pressed states of the affected element too. Your own working copy is not touched. In demo mode (open-project.md, section 7), start the same demo launcher in the base worktree, with another app port and another debugging port.
 2. Batch: the same screen, the same states, on the running app of this branch.
 3. Compare them yourself: size, spacing, colour, text, icon, alignment, states. Keep the screenshots in `.git/ards/tmp/`.
 4. A difference where `## Affected` says the place must stay the same, or a difference other than the one it describes: FAIL, with the screen, what differs and the file it comes from.

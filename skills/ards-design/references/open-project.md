@@ -42,19 +42,26 @@ A pull request link for `/ards-code-review`: `gh pr checkout <number>` instead, 
 
 If the lock file (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lockb`, `poetry.lock`, `Gemfile.lock`, …) is new or changed since the last install, install exactly what it locks, with the project's own package manager and its frozen-lockfile mode (`pnpm install --frozen-lockfile`, `npm ci`, …) — without asking, for projects of the user's organisation. Never add, remove or upgrade a package. Remember the installed lock file's hash in `git config ards.lockHash`. Missing tool (pnpm, the right Node version): say what is missing and how to install it; install it on the user's yes.
 
-## 7. Secrets
+## 7. Run without secrets (demo mode)
 
-Many apps need a `.env` file or keys to start.
+Many apps need a `.env` file, keys or a backend to start. A designer or PM has none of that, and must not need it: ARDS runs the app on what the project already has for its own tests. Never search for real secrets, invent them or ask for them in the chat.
 
-- The project starts without them (mocks, a demo mode, an `.env.example` with safe values the README says to copy): use that.
-- **The project has Storybook** (or a similar component workbench with mock data): it usually needs no secrets. Use it to show and check components and widgets while the app itself cannot start; say plainly that it is the workbench, not the app. Stories that mock the network with a service worker (MSW) fail in the desktop app's built-in browser ("Failed to register the Service Worker"); open them with `agent-browser` or Claude in Chrome instead.
-- It needs real secrets: never search for them, invent them or ask for them in the chat. Tell the user: "To start the app, you need the `.env` file. Ask a developer for it (through the password manager) and put it in `<full path of the project folder>`." Never read it, print it or commit it.
-- Until then, the work goes on: build the change on sample data, run the project's build, type checks and tests, but do not open the app. Say in the contract's Verification and in the pull request: "scenarios not checked in the app: no `.env`".
-- The first time this happens in a project, give the user a ready message for the developers: "So that designers and PMs can run the project, please add a demo mode without the backend, or an `.env.example` with test keys." The user sends it; never send it yourself.
+Try in this order, and use the first that works:
+
+1. **The project's own no-secrets start**: a demo or mock mode in its scripts, or an `.env.example` with safe values that the README says to copy.
+2. **The project's end-to-end test setup.** Most projects start the real app for their browser tests with safe test settings and a simulated backend. Find it: the Playwright or Cypress config (`playwright.config.*`, `cypress.config.*`, an `e2e/` folder), its `webServer` / start command, the environment it sets (look for `E2E`, `TEST`, `MOCK` values), and how it fakes the backend (request routing in the browser such as Playwright `page.route`, MSW handlers, a mock server, fixtures). Then build a **demo launcher** from those parts, outside the project's files, in `.git/ards/demo/`:
+   - a config that reuses the project's test config, with the dev command instead of a production preview (so changes show at once), a visible browser (`headless: false`), a window size of about 1440×900, `--remote-debugging-port=9333`, no time limit and one worker;
+   - one test file that imports the project's own test fixtures, seeds believable data with the project's own helpers (an account, a few records — pick the ones the screen in question shows), signs in the way the tests do, opens the screen, prints a ready line and then waits until the window is closed;
+   - run it from the test folder with the project's tools on `PATH` (`PATH="<project>/node_modules/.bin:$PATH"`), in the background.
+   The user sees a real browser window with the app, signed in, with sample data. You look at the same window with `agent-browser connect 9333` (screenshots, clicks, text). Save the command in `git config ards.demoCommand` and the window's port in `ards.demoPort`, so the next run starts it at once. Never add the launcher to the project; if the project's test setup changes, rebuild it.
+3. **Storybook** (or a similar component workbench with mock data): it usually needs no secrets. Use it to show and check components and widgets; say plainly that it is the workbench, not the app. Stories that mock the network with a service worker (MSW) fail in the desktop app's built-in browser ("Failed to register the Service Worker"); open them with `agent-browser` or Claude in Chrome.
+4. **Nothing works:** tell the user "To start the app, you need the `.env` file. Ask a developer for it (through the password manager) and put it in `<full path of the project folder>`." Never read it, print it or commit it. Until then, build the change on sample data and run the project's build, type checks and tests; say in the contract's Verification and in the pull request: "scenarios not checked in the app: no `.env`". The first time, give the user a ready message for the developers asking for a demo mode or test settings; the user sends it.
+
+In demo mode the scenarios, the before-and-after screenshots ([impact.md](impact.md)) and `/ards-record` all work on the demo window. The data is the project's test data: never real customers.
 
 ## 8. Start the app
 
-Start `ards.devCommand` if nothing answers at `ards.devUrl`; restart it after an update changed the project. Open `devUrl` in the browser, on the screen the request is about.
+If `ards.demoCommand` is set, start the demo (section 7) instead; otherwise start `ards.devCommand` if nothing answers at `ards.devUrl`; restart it after an update changed the project. Open `devUrl` in the browser, on the screen the request is about.
 
 An answer from the server is not a working app. After opening, look at the page and the browser console: a blank page or an error at start-up (for example "requires a non-empty partnerIdn", a missing `VITE_…`/`NEXT_PUBLIC_…` value) means missing configuration — go to section 7. Never tell the user the app is open when it shows nothing.
 
