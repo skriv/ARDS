@@ -13,6 +13,10 @@ A user submits an email address and a message. In v2, a successful submission ke
 | --- | --- | --- |
 | `src/screens/FeedbackScreen.tsx` | A plain "Contact us" link to an email address | The feedback form: email, user, message, optional rating, Send and Send later |
 
+## Affected
+
+Nothing outside the flow.
+
 ## Integration
 
 `FeedbackForm` calls `send({ email, user, message }): Promise<void>` with email and message trimmed and one required user name. A selected rating adds an integer from 1 to 5 to the payload; an unrated submission omits the rating. The local adapter posts JSON to `/api/feedback`. It resolves only when the service confirms acceptance with `{ accepted: true }` after saving the record. Network failures, non-success HTTP statuses, and business rejections in successful HTTP responses reject the promise. Show the same user-facing error for each. A retry is a new attempt.

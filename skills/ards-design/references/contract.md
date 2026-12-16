@@ -1,8 +1,8 @@
 # The contract
 
-Every flow a designer or PM changes has **one contract**: `.ards/contracts/<id>.md`. A pull request carries the contracts of every change in its batch (see [batch.md](batch.md)), each in its own commit. A contract says what was replaced in the project and describes the whole flow the designer or PM built, end to end, in plain words: what a person does and what they must see. Components affect each other — a new button opens a drawer, a choice in the drawer changes the filter, the filter changes the list — so the contract follows that whole cycle, not one element and not one state at a time.
+Every flow a designer or PM changes has **one contract**. It is never committed: while the batch is open it is the local file `.git/ards/<batch>/contracts/<id>.md`, and when the pull request opens it is written into the pull request description, whole, in an `ards:contract` block ([setup.md](setup.md)). A pull request carries the contracts of every change in its batch (see [batch.md](batch.md)); each change is one commit whose message names its contract. A contract says what was replaced in the project and describes the whole flow the designer or PM built, end to end, in plain words: what a person does and what they must see. Components affect each other — a new button opens a drawer, a choice in the drawer changes the filter, the filter changes the list — so the contract follows that whole cycle, not one element and not one state at a time.
 
-The contract does not depend on how the project is built. It names files and what a person sees, never a framework or a library.
+Its id is kebab-case and names the flow (`agents-filters`). The contract does not depend on how the project is built. It names files and what a person sees, never a framework or a library.
 
 After the developer wires the business logic, `/ards-code-review` walks every scenario of the contract on the real, wired screen. That walk is the check.
 
@@ -25,6 +25,12 @@ the scenarios it touched, e.g. "In v3, a failed save keeps the entered values (S
 | Where | Before | Now |
 | --- | --- | --- |
 | `src/screens/AgentsScreen.tsx` | Three status checkboxes above the list | A "Filters" button that opens a drawer with the same three statuses |
+
+## Affected
+
+| Where | Screen | Must |
+| --- | --- | --- |
+| `src/components/Button.tsx` → `src/screens/SettingsScreen.tsx` | Settings | Look and work exactly as before (the new `ghost` variant is off by default) |
 
 ## Integration
 
@@ -52,6 +58,7 @@ success (that the record was saved, that the URL changed).>
 - **One per flow.** The id is kebab-case and names the flow (`agents-filters`, `settings-save`). If a change extends a flow that already has a contract — in this batch or merged earlier — update that contract to the next version instead of starting a second one, so the review still walks the whole flow, old scenarios included. Two different flows get two contracts, even in one pull request.
 - **Title.** `# <name> contract · v<N>`. Start at `v1`. The first paragraph says what this version changed, with scenario IDs in parentheses.
 - **Scope.** One bullet per source file the flow runs through, as `` `path` ``: screens, components, sample files. Every path must exist.
+- **Affected.** Places outside the flow that use a file this change touched, from the impact map ([impact.md](impact.md)): the file and its user, the screen a person sees it on, and what must stay the same or how it must change. "Nothing outside the flow." when the change touches no shared file. The review compares these screens before and after.
 - **Replaced.** One row per thing this version replaced, added or removed: where, what was there before (or "nothing"), what is there now. Plain words a person can check on the screen. Earlier versions' rows stay; add the new ones under them.
 - **Integration.** Name every call (`send({ email, user, message }): Promise<void>`), what is trimmed or optional, when it resolves, every way it fails, and the error the user sees. A retry is a new attempt. List each sample file and what replaces it. "Nothing to wire." when that is true.
 - **Scenarios follow the flow, in order.** One row per observable step: the first open, every path through the flow (the button → the drawer opens → a choice → the filter and the list change), validation, keyboard use, pending, success, every failure, retry, and the effect on the other components the change touches. The ID is a short prefix and two digits (`F01`, `S12`), unique in the file; keep IDs stable across versions and never reuse a removed one.
@@ -62,18 +69,18 @@ success (that the record was saved, that the URL changed).>
 
 There is no script; check it yourself every time a contract is written or reviewed:
 
-1. The file name is kebab-case.
+1. The id (the file name, or `id=` in the pull request block) is kebab-case, and the block's `v=` matches the title's version.
 2. The first line is `# <name> contract · v<N>`, and a paragraph follows it.
-3. `## Scope`, `## Replaced`, `## Integration`, `## Acceptance scenarios`, `## Verification` are all present and none is empty.
+3. `## Scope`, `## Replaced`, `## Affected`, `## Integration`, `## Acceptance scenarios`, `## Verification` are all present and none is empty.
 4. Every Scope path exists in the project.
 5. The scenario table has exactly the columns `ID | Action or condition | Expected observation`, at least one row, every cell filled, every ID a short prefix and two or more digits, no ID used twice.
 6. Every scenario ID named in the first paragraph is in the table.
 
-Contracts written before `## Replaced` existed get the section with their next version; until then its absence is a WARN, not a FAIL.
+Contracts written before `## Replaced` or `## Affected` existed get the section with their next version; until then its absence is a WARN, not a FAIL.
 
 ## Who may change it
 
-Contracts are changed only by people listed in `designers` in `.ards/config.json`. The review fails when a commit by anyone else touches one, or when a developer has uncommitted edits to one. When `.ards/local.json` says `developer`, never edit a file in `.ards/contracts/`: if a contract is wrong, it goes back to the designer.
+Only the designer who made the change. Before the pull request the contract is on their computer only. After, it is the `ards:contract` block in the description of their pull request, and only they edit it; `/ards-code-review` fails when anyone else edited the description's contract blocks. A developer never edits a contract: if it is wrong, it goes back to the designer.
 
 ## Example
 
