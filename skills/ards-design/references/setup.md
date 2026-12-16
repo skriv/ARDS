@@ -1,0 +1,62 @@
+# Setup on the fly
+
+ARDS has no setup step and puts **no file of its own into the repository**. Every skill starts by working out what it needs, here, and remembers it only on this computer. Read this before anything else.
+
+## What lives where
+
+| What | Where | Reaches GitHub |
+| --- | --- | --- |
+| A contract while its batch is open | `.git/ards/<batch>/contracts/<id>.md` | no |
+| A contract once the pull request is open | the pull request description, in an `ards:contract` block (below) | yes, as pull request text |
+| A video | `.git/ards/<batch>/recordings/<id>.mp4`, copied to the folder the user named | only its link, in the pull request description |
+| Review report, pull request body, screenshots, base-branch worktree | `.git/ards/reports/`, `.git/ards/tmp/` | no |
+| Contracts read from earlier pull requests | `.git/ards/library/<id>.md` (a cache) | no |
+| Settings | local git config: `ards.devCommand`, `ards.devUrl`, `ards.baseBranch`, `ards.videoDir` | no |
+| Which commit belongs to which contract | the commit message `Design: <what changed> (contract <id>)` | yes, as the commit message |
+
+`<batch>` is the batch branch's name without `design/` (batch.md), so each batch keeps its own contracts and videos; `reports`, `tmp` and `library` are not batch names. `.git/ards/` is `$(git rev-parse --git-common-dir)/ards/`: inside the git folder, so it is never committed or pushed and needs no `.gitignore` line. Never write an ARDS file anywhere else in the project, and never commit one.
+
+## Work out the settings
+
+Read each with `git config --get ards.<name>`. When it is missing, find it, tell the user in one line what you found, and save it with `git config ards.<name> "<value>"`:
+
+- **`devCommand` and `devUrl`**: how the app starts for development and the address it opens at — from the project's README, its run scripts, its dev server config. If you cannot tell, ask once; do not guess. The first time you open `devUrl`, check it is really this project; if another app answers, find the right address.
+- **`baseBranch`**: `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`, otherwise `main`.
+- **`videoDir`**: only `/ards-record` needs it (see that skill).
+
+The user can change any of them by saying so; overwrite the git config value.
+
+## The role
+
+The skill that was called is the role: `/ards-design`, `/ards-record` and `/ards-pr` work for a designer or PM; `/ards-code-review` works for a developer. Nothing is stored.
+
+## Who may change a contract
+
+A contract belongs to the designer who opened its pull request. Before the pull request it exists only on their computer. After, it is the `ards:contract` block in the description, and only the pull request's author edits it. `/ards-code-review` checks the description's edit history; a developer never edits an `ards:contract` block. If a contract is wrong, it goes back to the designer.
+
+## Contracts in the pull request description
+
+`/ards-pr` writes every contract of the batch into the description, whole, between markers, so any skill can read it back:
+
+```markdown
+<!-- ards:contract id=agents-filters v=2 -->
+# Agents filters contract · v2
+…the whole contract…
+<!-- /ards:contract -->
+```
+
+To read them: `gh pr view <number> --json body --jq .body`, and take the text between each pair of markers.
+
+## The contract library
+
+Earlier contracts are needed for a new version of a flow and to re-check old flows when a shared file changes ([impact.md](impact.md)). Find them:
+
+1. Local: every `.git/ards/*/contracts/`.
+2. Pull requests: `gh pr list --state all --limit 500 --search "ards:contract in:body" --json number,state,mergedAt,headRefName,body`. Take every block. For each id, the current version is the highest `v` among **merged** pull requests, plus the one in an open pull request of the batch's parent chain (batch.md). Ignore closed, unmerged pull requests.
+3. Cache them as `.git/ards/library/<id>.md`, with the pull request number in a first-line comment.
+
+Without `gh`, or signed out, only local contracts are known; say so.
+
+## A project that already has `.ards/` committed
+
+An older ARDS version committed `.ards/config.json`, `.ards/contracts/` and videos. Do not touch them without asking. Offer once: copy the contracts to `.git/ards/library/`, take the settings from `config.json` into git config, and remove `.ards/` from the repository in its own commit ("Remove ARDS files from the repository"), on the user's yes.

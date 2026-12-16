@@ -1,6 +1,6 @@
 # The batch
 
-A designer rarely changes one thing. Everything they make until they say "open the pull request" is one **batch**: one branch `design/<batch>`, **one commit per contract** (its code, sample data, contract and video together), and at the end **one pull request**. ARDS ships no scripts: you work the batch out with `git` and `gh`, as described here. `<base>` is `baseBranch` in `.ards/config.json`.
+A designer rarely changes one thing. Everything they make until they say "open the pull request" is one **batch**: one branch `design/<batch>`, **one commit per contract** (its code and sample data; the message names the contract), and at the end **one pull request** whose description carries every contract. ARDS ships no scripts and commits no file of its own: you work the batch out with `git` and `gh`, as described here. `<base>` is `ards.baseBranch` ([setup.md](setup.md)).
 
 ## Read the batch
 
@@ -9,9 +9,9 @@ Do this before every design change and before opening a pull request.
 1. **Branch:** `git rev-parse --abbrev-ref HEAD`. On `<base>` there is no batch.
 2. **Parent:** `git config --get branch.<branch>.ardsParent`. If set, the batch is **stacked** on that branch; otherwise its parent is `<base>`. The chain is the parent, its parent, and so on.
 3. **Commits of the batch:** `git log --reverse --no-merges --format='%h %s' $(git merge-base HEAD <parent>)..HEAD`, and the files of each with `git diff-tree --no-commit-id --name-only -r <sha>`.
-4. **Contracts of the batch:** the files in `.ards/contracts/` that `git diff --name-only <parent>...HEAD` lists, plus uncommitted ones. For each, read its title (name and version), `## Scope`, and whether `.ards/recordings/<id>.mp4` exists. A commit belongs to a contract when it changes that contract's file or its video.
-5. **Pull requests:** `gh pr list --state all --limit 200 --json number,state,headRefName,baseRefName,url,files,author`. If `gh` is missing or signed out, say that open pull requests are not known.
-6. **Uncommitted:** `git status --porcelain --untracked-files=all` (ignore `.ards/reports/`, `.ards/tmp/`, `.ards/local.json`).
+4. **Contracts of the batch:** every id named as `(contract <id>)` in those commit messages, plus contracts in `.git/ards/<batch>/contracts/` that no commit names yet (work not saved). Read each from `.git/ards/<batch>/contracts/<id>.md`: its title (name and version), `## Scope`, `## Affected`, and its video: the link on the first line of `.git/ards/<batch>/recordings/<id>.link`, if `/ards-record` made one. A commit belongs to the contract its message names. A batch commit naming a contract with no local file: the contract is lost on this computer; say so, and look for it in the batch's pull request description.
+5. **Pull requests:** `gh pr list --state all --limit 200 --json number,state,headRefName,baseRefName,url,author,body`. Their contracts are the `ards:contract` blocks in the body ([setup.md](setup.md)). If `gh` is missing or signed out, say that open pull requests are not known.
+6. **Uncommitted:** `git status --porcelain --untracked-files=all`.
 
 From that, tell:
 
@@ -23,9 +23,10 @@ From that, tell:
 | **Other open pull requests** | open pull requests with contracts, outside the chain | not in the app; never part of this batch |
 | **SYNC** | the parent's pull request is `MERGED` | catch up (below) |
 | **Parent closed without merging** | the parent's pull request is `CLOSED` | its changes are still in this branch; ask the designer: revert them here, or reopen that pull request. Never sync |
-| **Shared files** | a path in the `## Scope` of two or more contracts of the batch | walk those contracts' scenarios one right after the other |
-| **Files outside every contract** | changed files (not under `.ards/`) that no contract of the batch lists in `## Scope` | each must be added to the right contract's Scope, or left out of the pull request |
-| **Mixed commits** | a commit that changes two contracts | those changes can no longer be pulled apart |
+| **Shared files** | a path in the `## Scope` or `## Affected` of two or more contracts of the batch | walk those contracts' scenarios one right after the other |
+| **Files outside every contract** | changed files that no contract of the batch lists in `## Scope` | each must be added to the right contract's Scope, or left out of the pull request |
+| **ARDS files in the batch** | any added or changed path under `.ards/`, any video, report or contract file (deleting old ARDS files is fine) | never allowed: remove it from the batch before the pull request |
+| **Mixed commits** | a commit whose message names two contracts, or none and changes files of two | those changes can no longer be pulled apart |
 
 ## Start a batch
 
@@ -41,7 +42,7 @@ On `<base>`, or when the current batch is CLOSED:
 
 ## After the pull request
 
-The batch is CLOSED the moment its pull request opens. Stay on its branch, so the app goes on showing every change. The next change starts a new batch stacked on it.
+The batch is CLOSED the moment its pull request opens. Stay on its branch, so the app goes on showing every change. The next change starts a new batch stacked on it. Local contract files stay in `.git/ards/<batch>/contracts/`; a fix the review asks for changes the local file and then the block in the pull request description (`/ards-pr`).
 
 ## Catch up after the parent is merged (SYNC)
 
@@ -56,24 +57,26 @@ Only when GitHub says the parent's pull request is `MERGED`. Show the plan, ask,
 
 When the review fails one contract and the rest pass, the designer may move it to its own pull request. It is their decision.
 
-1. The contract's commits: those that change its contract file or video. Stop if one of them also changes another contract. Warn if other commits of the batch touch its Scope files: the revert or the cherry-pick may conflict.
+1. The contract's commits: those whose message names it. Stop if one of them also names another contract. Warn if other commits of the batch touch its Scope files: the revert or the cherry-pick may conflict.
 2. Tell the designer the plan and ask. The working tree must be clean.
 3. `git switch -c design/<id> <parent>` (copy `ardsParent` if the batch is stacked), `git cherry-pick <its commits, oldest first>`.
 4. `git switch <batch branch>`, `git revert --no-edit <its commits, newest first>`. Never rewrite pushed history (no rebase, no force-push).
-5. On a conflict: stop, `git cherry-pick --abort` / `git revert --abort`, switch back and tell the designer.
+5. Move its local files from `.git/ards/<batch>/` to `.git/ards/<id>/` (the new batch's folder).
+6. Remove the contract's block from the batch's pull request description (`/ards-pr`); it goes into the new pull request's description when that one opens.
+7. On a conflict: stop, `git cherry-pick --abort` / `git revert --abort`, switch back and tell the designer.
 
 ## The pull request description
 
-Title: `Design: <name>` for one contract, `Design: N changes — <name>, <name>…` for several. Base: the parent batch's branch while its pull request is open, otherwise `<base>`. Write the body to `.ards/reports/pr-body.md`:
+Title: `Design: <name>` for one contract, `Design: N changes — <name>, <name>…` for several. Base: the parent batch's branch while its pull request is open, otherwise `<base>`. Write the body to `.git/ards/reports/pr-body.md`:
 
 ```markdown
 > Stacked on #N (`design/<parent>`): merge #N first. This pull request shows only the changes below.   ← only when stacked
 
-This pull request carries N design changes, one commit and one contract each, in the order they were made.
+This pull request carries N design changes, one commit each, in the order they were made. Their contracts are at the end of this description.
 
 | # | Change | Contract | Video |
 | --- | --- | --- | --- |
-| 1 | <name> · v<N> | link to `.ards/contracts/<id>.md` | link to the video, or — |
+| 1 | <name> · v<N> | [<id>](#contract-<id>) | the link from `.git/ards/<batch>/recordings/<id>.link`, or — |
 
 ## What changed
 ### 1. <name> · v<N>
@@ -82,6 +85,9 @@ This pull request carries N design changes, one commit and one contract each, in
 ## What was replaced
 ### 1. <name>
 <the contract's `## Replaced` section>
+
+## Checked outside the flows
+<every contract's `## Affected`, and the result of the before-and-after and old-contract checks ([impact.md](impact.md))>
 
 ## What the developer wires
 Sample data first: every sample file listed here must be replaced before the review can pass.
@@ -92,5 +98,14 @@ Sample data first: every sample file listed here must be replaced before the rev
 - `path` — <contract ids>
 
 ## Review
-Run `/ards-code-review` after wiring: it walks every scenario of every contract above on the wired screen and gives a verdict per contract. If one contract fails, it can be moved to its own pull request and the rest merged.
+Run `/ards-code-review` after wiring: it walks every scenario of every contract below on the wired screen and gives a verdict per contract. If one contract fails, it can be moved to its own pull request and the rest merged. Do not edit the contracts below; they belong to the designer.
+
+## Contracts
+
+<a id="contract-<id>"></a>
+<!-- ards:contract id=<id> v=<N> -->
+<the whole contract file>
+<!-- /ards:contract -->
 ```
+
+A contract never goes into the repository; this description is where it is published.
