@@ -18,7 +18,11 @@ ARDS has no setup step and puts **no file of its own into the repository**. Ever
 
 ## Is ARDS up to date
 
-This copy of ARDS is version **0.5.0**. Once a day (remember the date in `git config --global ards.lastVersionCheck`), read the newest: `gh api repos/skriv/ARDS/contents/.claude-plugin/plugin.json --jq .content | base64 -d`, field `version`. If it is newer, say one line: "A new version of ARDS is out (X). Update?" — the plugin: `/plugin marketplace update ards` and `/plugin update ards@ards`; copied skills: download the ARDS ZIP again and replace the `ards-*` folders in `~/.claude/skills/`. If the check fails (no access, no network), say nothing. An organisation-managed plugin updates itself: skip the check if the user says so.
+This copy of ARDS is version **0.5.1**. Once a day (remember the date in `git config --global ards.lastVersionCheck`), read the newest: `gh api repos/skriv/ARDS/contents/.claude-plugin/plugin.json --jq .content | base64 -d`, field `version`. If it is newer, say one line: "A new version of ARDS is out (X). Update?" — the plugin: `/plugin marketplace update ards` and `/plugin update ards@ards`; copied skills: download the ARDS ZIP again and replace the `ards-*` folders in `~/.claude/skills/`. If the check fails (no access, no network), say nothing. An organisation-managed plugin updates itself: skip the check if the user says so.
+
+## Is Jira connected
+
+At the start of `/ards-design`, `/ards-record` and `/ards-pr`, check the Atlassian connector without asking: its tools are present and listing the accessible Atlassian sites works. If it works, say nothing. If not, say one line: "To create the Jira task later, turn on Atlassian in Claude's settings → Connectors and sign in; you can keep working meanwhile." No restart is needed for it. Never block the design work on it; `/ards-pr` needs it only for the Jira task and the attachments (see repo-rules.md).
 
 ## Work out the settings
 
