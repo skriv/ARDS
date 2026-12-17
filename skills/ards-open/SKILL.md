@@ -11,6 +11,6 @@ Follow [../ards-design/references/setup.md](../ards-design/references/setup.md) 
 
 Change nothing in the project's code and commit nothing, except bringing the branch up to date with production as open-project.md says.
 
-End with the "Where am I" summary and the next step: `/ards-design` and what to change.
+End with the "Where am I" summary and the next step: `/ards-design` and what to change, or `/ards-code-review` for a developer's pull request.
 
 Asked only "where am I" or "what do I have", in a project that is already open: show the summary without downloading or starting anything.

@@ -4,7 +4,7 @@ A PM or designer should only have to give a link and say what they want. Everyth
 
 ## 1. Which project
 
-- **A link was given** (`https://github.com/<owner>/<repo>`, or a link to a file, branch or pull request in it): the project is `<owner>/<repo>`. A pull request link also names the branch to open. A link to anything other than `github.com`: say "ARDS works only with GitHub for now" and stop. A broken link: ask for the repository link.
+- **A link was given** (`https://github.com/<owner>/<repo>`, or a link to a file, branch or pull request in it): the project is `<owner>/<repo>`. A pull request link also names the branch to open (for `/ards-code-review`). A link to anything other than `github.com`: say "ARDS works only with GitHub for now" and stop. A broken link: ask for the repository link.
 - **No link**, and the session's folder is a git project: work there.
 - **No link and no project**: ask for the repository link.
 
@@ -34,7 +34,7 @@ Only the Claude desktop app is supported. Move this session to the project folde
 | A batch with an open pull request | Ask "There are new changes in production — update your pull request?" On yes: merge as above, then push |
 | Uncommitted work | Never merge over it. Ask whether to save it to the batch first (`/ards-design` step 8) |
 
-A pull request link: `gh pr checkout <number>` instead, then merge as for an open pull request only if the user asks.
+A pull request link for `/ards-code-review`: `gh pr checkout <number>` instead, then merge as for an open pull request only if the developer asks.
 
 **On a conflict** (production changed the same place): stop and explain in plain words — "the developers also changed the header of the Agents screen; here is their version, here is yours". Propose how to combine them, show the result in the running app, and commit the merge only on the user's yes. If it needs a developer's decision: `git merge --abort`, the user's work stays as it was, and tell them whom to ask.
 

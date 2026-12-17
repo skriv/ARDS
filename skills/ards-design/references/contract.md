@@ -4,7 +4,7 @@ Every flow a designer or PM changes has **one contract**. It is never committed:
 
 Its id is kebab-case and names the flow (`agents-filters`). The contract does not depend on how the project is built. It names files and what a person sees, never a framework or a library.
 
-The scenarios are the check. Those that run without the backend become tests in the change's own commit ([code-rules.md](code-rules.md)); the rest are listed in `## Integration` for the developer to cover with tests after wiring. The project's own review then judges the pull request.
+After the developer wires the business logic, `/ards-code-review` walks every scenario of the contract on the real, wired screen. That walk is the check.
 
 ## Layout
 
@@ -60,14 +60,14 @@ success (that the record was saved, that the URL changed).>
 - **Scope.** One bullet per source file the flow runs through, as `` `path` ``: screens, components, sample files. Every path must exist.
 - **Affected.** Places outside the flow that use a file this change touched, from the impact map ([impact.md](impact.md)): the file and its user, the screen a person sees it on, and what must stay the same or how it must change. "Nothing outside the flow." when the change touches no shared file. The review compares these screens before and after.
 - **Replaced.** One row per thing this version replaced, added or removed: where, what was there before (or "nothing"), what is there now. Plain words a person can check on the screen. Earlier versions' rows stay; add the new ones under them.
-- **Integration.** Name every call (`send({ email, user, message }): Promise<void>`), what is trimmed or optional, when it resolves, every way it fails, and the error the user sees. A retry is a new attempt. List each sample file and what replaces it. End with **Tests to add after wiring**: the scenario IDs that need the real data or backend. "Nothing to wire." when that is true.
+- **Integration.** Name every call (`send({ email, user, message }): Promise<void>`), what is trimmed or optional, when it resolves, every way it fails, and the error the user sees. A retry is a new attempt. List each sample file and what replaces it. "Nothing to wire." when that is true.
 - **Scenarios follow the flow, in order.** One row per observable step: the first open, every path through the flow (the button → the drawer opens → a choice → the filter and the list change), validation, keyboard use, pending, success, every failure, retry, and the effect on the other components the change touches. The ID is a short prefix and two digits (`F01`, `S12`), unique in the file; keep IDs stable across versions and never reuse a removed one.
 - **Observations are things one can see or hear:** exact visible text in quotes, what opens or closes, which items a list shows, focus, what is disabled or read-only, how many requests were sent, what an assistive technology announces. Not implementation details.
 - **Write only what is true** for the design on this branch. If a scenario cannot be triggered yet (no way to make the server fail), keep it and say in Verification how to force it.
 
 ## Check the layout
 
-There is no script; check it yourself every time a contract is written or changed:
+There is no script; check it yourself every time a contract is written or reviewed:
 
 1. The id (the file name, or `id=` in the pull request block) is kebab-case, and the block's `v=` matches the title's version.
 2. The first line is `# <name> contract · v<N>`, and a paragraph follows it.
@@ -80,7 +80,7 @@ Contracts written before `## Replaced` or `## Affected` existed get the section 
 
 ## Who may change it
 
-Only the designer who made the change. Before the pull request the contract is on their computer only. After, it is the `ards:contract` block in the description of their pull request, and only they edit it. A developer never edits a contract: if it is wrong, it goes back to the designer.
+Only the designer who made the change. Before the pull request the contract is on their computer only. After, it is the `ards:contract` block in the description of their pull request, and only they edit it; `/ards-code-review` fails when anyone else edited the description's contract blocks. A developer never edits a contract: if it is wrong, it goes back to the designer.
 
 ## Example
 
