@@ -12,7 +12,7 @@ Recording is done with `agent-browser`, a browser command-line tool that records
    - `ffmpeg` is missing (`which ffmpeg`): tell the user and, on their yes, install it the way their system does (`brew install ffmpeg` on macOS).
    - The user says no, or an install fails: say that the video cannot be recorded, and stop.
 2. **Pick the contract:** the id the user names, or the one in `.git/ards/<batch>/contracts/` this batch is working on; if several fit, list them and ask.
-3. **Record the flow.** Start the app if it is not running (`ards.devCommand`), then:
+3. **Record the flow.** Start the app if it is not running (`ards.devCommand`, or the demo), in the background and only until it is ready ([open-project.md](../ards-design/references/open-project.md), section 8), then:
    - `agent-browser skills get core --ref video-recording` for the current commands;
    - `agent-browser set viewport 1280 800`, open `ards.devUrl` at the flow's first screen; in demo mode (`ards.demoCommand`, open-project.md section 7) open `<ards.demoUrl>/__ards/login` first, which signs in and opens the app;
    - `agent-browser record start .git/ards/<batch>/recordings/<id>.mp4 --cursor`;
