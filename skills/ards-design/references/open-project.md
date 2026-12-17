@@ -40,7 +40,15 @@ A pull request link: `gh pr checkout <number>` instead, then merge as for an ope
 
 ## 6. Install what the project needs
 
-If the lock file (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lockb`, `poetry.lock`, `Gemfile.lock`, …) is new or changed since the last install, install exactly what it locks, with the project's own package manager and its frozen-lockfile mode (`pnpm install --frozen-lockfile`, `npm ci`, …) — without asking, for projects of the user's organisation. Never add, remove or upgrade a package. Remember the installed lock file's hash in `git config ards.lockHash`. Missing tool (pnpm, the right Node version): say what is missing and how to install it; install it on the user's yes.
+**The runtime version first.** Before any install, read the version the project pins for its runtime — for Node: `.nvmrc`, `.node-version`, `.tool-versions`, `volta` or `engines` in `package.json`, the version its CI sets up; the same idea for other stacks (`.python-version`, `.ruby-version`, …) — and compare it with the one installed (`node -v`). Never guess a version the project does not pin: use what is installed and, if the tests then fail on the version, tell the user to ask the developers to pin it.
+
+- **It matches** (`engines` is a range: any version inside it): go on, silently.
+- **It differs, and the user has a version manager** (`fnm`, `nvm`, `volta`, `mise`, `asdf`): install the pinned version with it, without asking — this changes nothing in the project or the system. One line: "Installing Node 24 for this project… done".
+- **It differs, and there is no version manager:** ask once — "This project needs Node 24, you have Node 26. Install a version manager (fnm) so each project gets its own version?" — and install on the user's yes. Never replace the system-wide runtime.
+
+Shell state does not carry from one command to the next, so a `use` in an earlier step does nothing later: run every install, build, test and start command through the pinned version (`fnm exec --using=<version> -- pnpm test`, `nvm exec <version> pnpm test`, `mise exec node@<version> -- pnpm test`), and build it into `ards.devCommand` and `ards.demoCommand`. Remember the version in `git config ards.runtimeVersion` and check again only when the pin changes.
+
+If the lock file (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lockb`, `poetry.lock`, `Gemfile.lock`, …) is new or changed since the last install, install exactly what it locks, with the project's own package manager and its frozen-lockfile mode (`pnpm install --frozen-lockfile`, `npm ci`, …) — without asking, for projects of the user's organisation. Never add, remove or upgrade a package. Remember the installed lock file's hash in `git config ards.lockHash`. Another missing tool (pnpm, …): say what is missing and how to install it; install it on the user's yes.
 
 ## 7. Run without secrets (demo mode)
 

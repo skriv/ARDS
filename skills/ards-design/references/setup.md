@@ -18,7 +18,7 @@ ARDS has no setup step and puts **no file of its own into the repository**. Ever
 
 ## Is ARDS up to date
 
-This copy of ARDS is version **0.6.0**. Once a day (remember the date in `git config --global ards.lastVersionCheck`), read the newest: `gh api repos/skriv/ARDS/contents/.claude-plugin/plugin.json --jq .content | base64 -d`, field `version`. If it is newer, say one line: "A new version of ARDS is out (X). Update?" — the plugin: `/plugin marketplace update ards` and `/plugin update ards@ards`; copied skills: download the ARDS ZIP again and replace the `ards-*` folders in `~/.claude/skills/`. If the check fails (no access, no network), say nothing. An organisation-managed plugin updates itself: skip the check if the user says so.
+This copy of ARDS is version **0.6.1**. Once a day (remember the date in `git config --global ards.lastVersionCheck`), read the newest: `gh api repos/skriv/ARDS/contents/.claude-plugin/plugin.json --jq .content | base64 -d`, field `version`. If it is newer, say one line: "A new version of ARDS is out (X). Update?" — the plugin: `/plugin marketplace update ards` and `/plugin update ards@ards`; copied skills: download the ARDS ZIP again and replace the `ards-*` folders in `~/.claude/skills/`. If the check fails (no access, no network), say nothing. An organisation-managed plugin updates itself: skip the check if the user says so.
 
 ## Is Jira connected
 
