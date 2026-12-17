@@ -21,8 +21,7 @@ There are no scripts and no setup step: read [../ards-design/references/setup.md
 2. **Check the whole batch together** — changes can break each other even when each passed alone:
    - the layout of every contract ([contract.md](../ards-design/references/contract.md), "Check the layout");
    - the batch changes no dependency manifest or lock file (`git diff --name-only origin/<base>...HEAD`);
-   - the project's own checks and tests, everything its rules expect before code is handed over ([code-rules.md](../ards-design/references/code-rules.md), section 4);
-   - every change in interface behaviour has its tests in its commit (code-rules.md, section 3);
+   - the project's own build and checks, if it has them;
    - walk the scenarios of every contract in the running app, in batch order, as `/ards-design` step 6 does. For **shared files**, walk the contracts that share them one right after the other.
    - **outside the flows** ([impact.md](../ards-design/references/impact.md), sections 2–4), for the whole batch: rebuild the impact map from the batch's diff (two changes may share a component neither marked as shared), screenshots before and after of every affected screen against production, and the scenarios of older contracts that use a changed file. A regression blocks the pull request; say which screen and which change.
    - Anything that fails: fix it in the change it belongs to (a new commit for that contract) or tell the designer. A failure in a file no contract lists blocks the whole pull request; say which file.
@@ -31,12 +30,12 @@ There are no scripts and no setup step: read [../ards-design/references/setup.md
 5. **Ask once**: "Open the pull request '<title>' into `<base>` with N changes?" On yes:
    - push the batch branch (`git push -u origin design/<batch>`); the project's hooks run — never skip them; if one fails, say in plain words what failed;
    - open the pull request (`gh pr create --base <base> --title "<title>" --body-file .git/ards/reports/pr-body.md`) and end the body with the attribution line your instructions require.
-   Then give the designer the link and say what happens next: the project's own review runs on the pull request now; a change that is interface only should pass it, and where sample data or logic is left, the developer wires it in this pull request and the review runs again. If there is a ticket, offer to add the pull request's link to it as a comment, and add it only on yes.
-6. **The batch is now CLOSED.** Tell the designer: "the pull request is open; your next change starts a new batch from production, so until this pull request is merged the app will not show these changes there". A fix the project's review asks for in the design goes into this branch as a new commit of that contract, with the project's rules and tests as `/ards-design` writes them; if it changes the contract, update `.git/ards/<batch>/contracts/<id>.md`, write the description again keeping every block another tool manages (batch.md, "Writing it again") and, on the designer's yes, push and `gh pr edit <number> --body-file .git/ards/reports/pr-body.md`.
+   Then give the designer the link and say what happens next: the developer wires the logic and runs `/ards-code-review`, which gives a verdict per change. If there is a ticket, offer to add the pull request's link to it as a comment, and add it only on yes.
+6. **The batch is now CLOSED.** Tell the designer: "the pull request is open; your next change starts a new batch from production, so until this pull request is merged the app will not show these changes there". A fix the review asks for goes into this branch as a new commit of that contract; if it changes the contract, update `.git/ards/<batch>/contracts/<id>.md`, write the description again and, on the designer's yes, push and `gh pr edit <number> --body-file .git/ards/reports/pr-body.md`.
 
 ## Move one change out
 
-When the project's review holds up one change and the rest are ready, the designer may move that change to its own pull request so the rest can merge. It is their decision; never do it on your own.
+When `/ards-code-review` marks one contract FAIL and the rest pass, the designer may move that change to its own pull request so the rest can merge. It is their decision; never do it on your own.
 
 1. Work out the plan (batch.md, "Move one change out"): a new branch `design/<id>` with that contract's commits, and revert commits on the batch branch.
 2. Tell the designer the plan in plain words and ask. On yes, do it.

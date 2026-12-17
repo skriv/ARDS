@@ -1,6 +1,6 @@
 # Impact: did the change break something elsewhere?
 
-A designer asks to change the log-out button. The easy way is to edit the project's shared `Button` — and every other button in the app changes with it. Each flow's own scenarios will still pass; the damage is on screens nobody looked at. This page is how ARDS catches it. `/ards-design` and `/ards-pr` use it.
+A designer asks to change the log-out button. The easy way is to edit the project's shared `Button` — and every other button in the app changes with it. Each flow's own scenarios will still pass; the damage is on screens nobody looked at. This page is how ARDS catches it. `/ards-design`, `/ards-pr` and `/ards-code-review` all use it.
 
 ## 1. Before changing anything: the impact map
 
@@ -39,3 +39,4 @@ If the project has tests, type checks, Storybook or visual tests, run them. Add 
 
 - `/ards-design`: a regression found here is fixed before the change is saved, or shown to the designer.
 - `/ards-pr`: any FAIL from sections 2–4 blocks the pull request; say which screen and which change.
+- `/ards-code-review`: runs sections 2–4 again on the wired app; a regression outside the batch's contracts fails the whole pull request.
